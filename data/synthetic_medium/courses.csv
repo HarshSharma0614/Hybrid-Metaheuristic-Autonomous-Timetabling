@@ -1,0 +1,21 @@
+id,tenant_id,code,title,credit_hours
+8eb22579-0cdb-1ca4-76ec-bdd68498e113,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC101,Intro to Computer Science,3
+1f115b76-d92c-9227-eadf-50853fcb7546,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC201,Data Structures,3
+76f2dbfe-cd29-a36f-2222-82e174daaebf,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC301,Algorithms,3
+8f15ba58-fce6-8504-87f8-424daae65fc1,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC401,Operating Systems,3
+c1581092-f335-cba3-513a-7052986f9025,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC501,Computer Networks,3
+d0a44432-9cd6-c852-714c-7df4e4347d51,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC601,Database Systems,3
+6d3ee1dc-8139-2443-e45b-712eb8225688,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC701,Software Engineering,3
+722764e6-8c41-561b-e827-a1b9d4a02e53,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC801,Machine Learning,3
+dc8aee30-be60-33f7-28be-9288e5af6e39,bdd640fb-0667-1ad1-1c80-317fa3b1799d,MAT101,Calculus I,3
+c074718e-425a-609f-7337-c59979844388,bdd640fb-0667-1ad1-1c80-317fa3b1799d,MAT201,Calculus II,3
+46fde062-a33d-c7af-d701-410d3f4b1a70,bdd640fb-0667-1ad1-1c80-317fa3b1799d,MAT301,Linear Algebra,3
+7c0e8cd8-8573-e793-c715-b2b9c40c5d91,bdd640fb-0667-1ad1-1c80-317fa3b1799d,MAT401,Differential Equations,3
+709b7d97-464c-04af-3d3f-3799a07295e9,bdd640fb-0667-1ad1-1c80-317fa3b1799d,PHY101,Physics I,3
+3c07c574-4925-7af1-b6aa-e05b13d5f2f7,bdd640fb-0667-1ad1-1c80-317fa3b1799d,PHY201,Physics II,3
+e49d681d-51d8-7c64-55fa-1ab8458f1f19,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CHM101,Chemistry I,3
+269cd696-236c-7b87-14a0-bccb8a476a87,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CHM201,Chemistry II,3
+271e3ee2-b1a6-b1f1-620e-99d33b33f3d8,bdd640fb-0667-1ad1-1c80-317fa3b1799d,ENG101,English Composition,3
+6a34c854-1071-4d51-36c5-9dacb4d7e28e,bdd640fb-0667-1ad1-1c80-317fa3b1799d,BUS101,Introduction to Business,3
+7746d0ba-8ae8-905b-54b4-a48268586eba,bdd640fb-0667-1ad1-1c80-317fa3b1799d,ECO101,Microeconomics,3
+d5385b0e-34f3-193c-0ff0-a55c6a702e2f,bdd640fb-0667-1ad1-1c80-317fa3b1799d,PSY101,Introduction to Psychology,3

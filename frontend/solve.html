@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Timetabler — Solve</title>
+  <link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <span class="brand">🗓 Timetabler</span>
+    <nav>
+      <a href="/ui/import.html">Import</a>
+      <a href="/ui/solve.html" class="active">Solve</a>
+      <a href="/ui/schedules.html">Schedules</a>
+      <a href="/ui/analytics.html">Analytics</a>
+      <a href="/ui/audit.html" id="audit-link">Audit</a>
+    </nav>
+    <span class="spacer"></span>
+    <button class="btn-link" id="logout-btn">Log out</button>
+  </header>
+
+  <main>
+    <div class="card">
+      <h1>Run solver</h1>
+      <p>Balance the three soft-penalty weights, then start a solve.</p>
+
+      <label>Gap-hours weight: <span id="gap-val">1.0</span>
+        <input type="range" id="gap-weight" min="0" max="5" step="0.1" value="1.0">
+      </label>
+      <label>Preference weight: <span id="pref-val">1.0</span>
+        <input type="range" id="pref-weight" min="0" max="5" step="0.1" value="1.0">
+      </label>
+      <label>Room-fit weight: <span id="room-val">1.0</span>
+        <input type="range" id="room-weight" min="0" max="5" step="0.1" value="1.0">
+      </label>
+      <label>Time limit (seconds)
+        <input type="number" id="time-limit" min="10" max="600" value="120">
+      </label>
+
+      <button class="btn-primary" id="solve-btn">Run solver</button>
+      <div id="solve-error" class="error-banner hidden" style="margin-top:1rem;"></div>
+    </div>
+
+    <div class="card hidden" id="progress-card">
+      <div class="card-row">
+        <h2>Solve progress</h2>
+        <span class="badge" id="job-status-badge">queued</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      <p class="muted" id="progress-pct-text">0%</p>
+      <div id="job-outcome"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Disruption re-solve</summary>
+        <div style="margin-top:1rem;">
+          <p>Warm-start a re-solve from a published schedule version after a disruption
+            (e.g. a room outage or instructor unavailability).</p>
+          <label>Base schedule version ID
+            <input type="text" id="base-version-id" placeholder="UUID">
+          </label>
+          <label>Disrupted section IDs (comma-separated)
+            <textarea id="disrupted-ids" placeholder="section-id-1, section-id-2"></textarea>
+          </label>
+          <label>Reason
+            <input type="text" id="resolve-reason" placeholder="e.g. Room B-204 flooded">
+          </label>
+          <button class="btn-primary" id="resolve-btn">Re-solve</button>
+          <div id="resolve-error" class="error-banner hidden" style="margin-top:1rem;"></div>
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <script src="/ui/js/auth.js"></script>
+  <script src="/ui/js/api.js"></script>
+  <script src="/ui/js/solve.js"></script>
+</body>
+</html>

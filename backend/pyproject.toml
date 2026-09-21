@@ -1,0 +1,12 @@
+[tool.ruff.lint.per-file-ignores]
+# test_explainability.py imports and re-declares `schedule_api_client` /
+# `solved_schedule` fixtures from test_schedule_api.py by name so it runs
+# against the exact same stage-8 pipeline (see the module's own comment).
+# Ruff's static analysis doesn't understand pytest's name-based fixture
+# injection, so it flags every test function parameter with the same name
+# as a "redefinition" of the module-level import (F811) — these are correct,
+# intentional pytest fixture usages, not bugs.
+# Several assertion-setup blocks also bind an intermediate variable purely
+# for readability/documentation even where only its sibling is asserted on
+# afterwards (F841) — again intentional, not dead code.
+"tests/test_explainability.py" = ["F811", "F841"]
