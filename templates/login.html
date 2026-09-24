@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Sign in - {{ app_name }}{% endblock %}
+
+{% block body %}
+{% include "_navbar.html" %}
+<main class="auth-wrap">
+  <section class="auth-card glass" aria-labelledby="login-title">
+    <h1 id="login-title">Sign in</h1>
+    <p class="muted">Choose the type of account you have.</p>
+
+    {% if error %}
+      <div class="form-alert" role="alert"><i data-lucide="alert-circle"></i><span>{{ error }}</span></div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      <div class="segmented" role="radiogroup" aria-label="Account type">
+        <label><input type="radio" name="role" value="student" {{ 'checked' if selected_role == 'student' }}><span>Student</span></label>
+        <label><input type="radio" name="role" value="admin" {{ 'checked' if selected_role == 'admin' }}><span>Admin</span></label>
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username"
+               placeholder="you@college.com" required autofocus {{ 'class=has-error' if error }}>
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="input-wrap has-toggle">
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 placeholder="Your password" required {{ 'class=has-error' if error }}>
+          <button type="button" class="pw-toggle" data-toggle-password="password"
+                  aria-label="Show password" aria-pressed="false"><i data-lucide="eye"></i></button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    </form>
+
+    {% if allow_registration %}
+      <p class="auth-foot">New student? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+    {% else %}
+      <p class="auth-foot">Accounts are created by your college administrator.</p>
+    {% endif %}
+
+    {% if show_demo %}
+      <aside class="demo-box" aria-label="Demo accounts">
+        <strong>Demo accounts</strong>
+        <p>For local testing only. Change these passwords, or delete the accounts, before real use.</p>
+        <div class="demo-row">
+          {% for demo_email, demo_password in demo_accounts.items() %}
+            {% set demo_role = 'admin' if demo_email.startswith('admin') else 'student' %}
+            <button type="button" class="btn btn-ghost btn-sm"
+                    data-demo-email="{{ demo_email }}" data-demo-password="{{ demo_password }}"
+                    data-demo-role="{{ demo_role }}">Use {{ demo_role }} demo</button>
+          {% endfor %}
+        </div>
+      </aside>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

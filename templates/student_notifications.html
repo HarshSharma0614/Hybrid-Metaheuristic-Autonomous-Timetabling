@@ -1,0 +1,50 @@
+{% extends "app_base.html" %}
+{% block title %}Notifications - {{ app_name }}{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="card glass form-card">
+  <p class="muted">Get a nudge before your next class. Browser reminders work while this app is open in a tab;
+    email reminders arrive even when it isn't (once your administrator has scheduled them - see the note below).</p>
+  {% if errors %}<div class="form-alert" role="alert"><i data-lucide="alert-circle"></i><span>Please fix the highlighted fields.</span></div>{% endif %}
+
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label class="check"><input type="checkbox" name="reminder_enabled" value="1" {{ 'checked' if values.reminder_enabled }}>
+        Remind me before my next class</label>
+    </div>
+
+    <div class="field">
+      <label for="reminder_minutes">How many minutes before class</label>
+      <input id="reminder_minutes" name="reminder_minutes" type="number" min="1" max="120"
+             value="{{ values.reminder_minutes }}" {{ 'class=has-error' if errors.reminder_minutes }}>
+      {% if errors.reminder_minutes %}<div class="error-text">{{ errors.reminder_minutes }}</div>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="reminder_channel">How</label>
+      <select id="reminder_channel" name="reminder_channel" {{ 'class=has-error' if errors.reminder_channel }}>
+        <option value="browser" {{ 'selected' if values.reminder_channel == 'browser' }}>Browser notification only</option>
+        <option value="email" {{ 'selected' if values.reminder_channel == 'email' }}>Email only</option>
+        <option value="both" {{ 'selected' if values.reminder_channel == 'both' }}>Both</option>
+      </select>
+      {% if errors.reminder_channel %}<div class="error-text">{{ errors.reminder_channel }}</div>
+      {% elif not mail_configured %}<div class="hint">This server hasn't set up outgoing email yet, so email reminders won't send until it does. Browser reminders work either way.</div>
+      {% endif %}
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save</button>
+      <a class="btn btn-ghost" href="{{ url_for('student.dashboard') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<div class="card glass" style="margin-top:1rem">
+  <h3>About browser reminders</h3>
+  <p class="muted">Your browser has to allow notifications for this site, and this app needs to stay open in a tab
+    (it can be in the background). You'll see a button to turn them on from your dashboard once this setting is saved.</p>
+</div>
+{% endblock %}

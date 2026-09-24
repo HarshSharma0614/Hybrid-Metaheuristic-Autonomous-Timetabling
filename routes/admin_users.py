@@ -1,0 +1,119 @@
+"""
+routes/admin_users.py - user management (add, edit, delete admin and student accounts).
+"""
+from flask_login import current_user
+
+from extensions import db
+from models import MAX_SEMESTER, Department, Section, User
+from routes.admin import admin_bp
+from routes.admin_data import department_options
+from routes.crud import Resource, field, option, register_resource
+from routes.crud_helpers import (as_int, clean_choice, clean_fk, clean_int, clean_text,
+                                 is_taken)
+from utils import is_valid_email, normalize_email, password_problems
+
+
+class UserResource(Resource):
+    key, singular, plural, icon = "users", "user", "users", "user-cog"
+    model = User
+    headers = ["Name", "Email", "Role", "Department", "Semester", "Section", "Created"]
+    intro = ("Create accounts for administrators and students. Students see their own timetable; "
+             "only administrators can change data.")
+
+    def query(self, filters):
+        query = User.query.order_by(User.role, User.name)
+        if filters.get("role") in ("admin", "student"):
+            query = query.filter_by(role=filters["role"])
+        dept = as_int(filters.get("department"))
+        return query.filter_by(department_id=dept) if dept else query
+
+    def filter_fields(self):
+        return [{"name": "role", "label": "All roles",
+                 "options": [option("admin", "Administrators"), option("student", "Students")]},
+                {"name": "department", "label": "All departments", "options": department_options()}]
+
+    def row(self, u):
+        role = {"text": u.role.capitalize(), "tone": "ok" if u.role == "admin" else "muted"}
+        return [u.name + (" (you)" if u.id == current_user.id else ""), u.email, role,
+                u.department.code if u.department else "-", u.semester or "-",
+                u.section.name if u.section else "-", f"{u.created_at:%d %b %Y}"]
+
+    def label_of(self, u):
+        return u.email
+
+    def form_fields(self, obj):
+        sections = [option(s.id, s.label, dept=s.department_id, sem=s.semester)
+                    for s in Section.query.order_by(Section.department_id, Section.semester, Section.name)]
+        password_hint = ("Leave empty to keep the current password. "
+                         if obj else "") + "At least 8 characters with a letter and a number."
+        return [
+            field("name", "Full name", autocomplete="off"),
+            field("email", "Email", "email", autocomplete="off"),
+            field("role", "Role", "select",
+                  options=[option("student", "Student"), option("admin", "Administrator")]),
+            field("department_id", "Department (students)", "select", required=False,
+                  options=department_options(), blank="Not set"),
+            field("semester", "Semester (students)", "select", required=False,
+                  options=[option(n, f"Semester {n}") for n in range(1, MAX_SEMESTER + 1)],
+                  blank="Not set"),
+            field("section_id", "Section (students)", "select", required=False, options=sections,
+                  blank="Not set", hint="Only sections of the chosen department and semester are shown."),
+            field("password", "Password" if obj is None else "New password", "password",
+                  required=obj is None, hint=password_hint, autocomplete="new-password"),
+        ]
+
+    def initial(self, u):
+        if u is None:
+            return {"role": "student"}
+        return {"name": u.name, "email": u.email, "role": u.role,
+                "department_id": u.department_id or "", "semester": u.semester or "",
+                "section_id": u.section_id or ""}
+
+    def validate(self, form, obj):
+        errors = {}
+        name = clean_text(form, "name", "Full name", errors)
+        email = normalize_email(form.get("email"))
+        if not is_valid_email(email):
+            errors["email"] = "Enter a valid email address."
+        elif is_taken(User, User.email, email, obj):
+            errors["email"] = "Another account already uses this email."
+        role = clean_choice(form, "role", "Role", errors, ["admin", "student"])
+
+        dept = clean_fk(form, "department_id", "Department", errors, Department, required=False)
+        semester = clean_int(form, "semester", "Semester", errors, minimum=1,
+                             maximum=MAX_SEMESTER, required=False)
+        section = clean_fk(form, "section_id", "Section", errors, Section, required=False)
+
+        if role == "admin":
+            dept = semester = section = None          # admins do not belong to a class
+        elif role == "student" and section and not errors:
+            chosen = db.session.get(Section, section)
+            if dept is None or semester is None:
+                errors["section_id"] = "Choose the department and semester first."
+            elif chosen.department_id != dept or chosen.semester != semester:
+                errors["section_id"] = "That section belongs to a different department or semester."
+
+        if obj is not None and obj.id == current_user.id and role and role != "admin":
+            errors["role"] = "You cannot remove your own administrator role."
+
+        password = form.get("password", "")
+        if obj is None or password:
+            problems = password_problems(password)
+            if problems:
+                errors["password"] = " ".join(problems)
+        return {"name": name, "email": email, "role": role, "department_id": dept,
+                "semester": semester, "section_id": section, "password": password}, errors
+
+    def apply(self, u, values):
+        for column in ("name", "email", "role", "department_id", "semester", "section_id"):
+            setattr(u, column, values[column])
+        if values["password"]:
+            u.set_password(values["password"])
+
+    def delete_blockers(self, u):
+        if u.id == current_user.id:
+            return ["You cannot delete your own account while signed in."]
+        return []
+
+
+register_resource(admin_bp, UserResource())

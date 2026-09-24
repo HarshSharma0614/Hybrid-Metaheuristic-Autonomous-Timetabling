@@ -1,0 +1,62 @@
+{% extends "app_base.html" %}
+{% block title %}Attendance - {{ app_name }}{% endblock %}
+{% block page_title %}Attendance{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Students check themselves into a class while it's happening. This is a lightweight self-report,
+  not a formal attendance system - use it as a quick pulse check, not an official record.</p>
+
+<form class="filters" method="get" data-autosubmit>
+  <input type="date" name="date" value="{{ day.isoformat() }}" aria-label="Date">
+  <select name="section_id" aria-label="Section">
+    <option value="">All sections</option>
+    {% for s in sections %}<option value="{{ s.id }}" {{ 'selected' if section_id == s.id }}>{{ s.label }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-primary btn-sm" type="submit">Show</button>
+</form>
+
+<div class="card glass" style="margin:1rem 0">
+  <h3>Classes on {{ day.strftime('%A, %d %b %Y') }}</h3>
+  {% if not classes_today %}
+    <p class="muted">No classes scheduled that day{{ ' for that section' if section_id }}.</p>
+  {% else %}
+    <table class="table">
+      <thead><tr><th>Time</th><th>Course</th><th>Section</th><th>Room</th><th>Checked in</th></tr></thead>
+      <tbody>
+        {% for row in classes_today %}
+          <tr>
+            <td>{{ row.card.start }}-{{ row.card.end }}</td>
+            <td>{{ row.card.course_code }} {{ row.card.course_name }}</td>
+            <td>{{ row.card.section_label }}</td>
+            <td>{{ row.card.room_number }}</td>
+            <td><span class="pill pill-{{ 'ok' if row.checked_in else 'muted' }}">{{ row.checked_in }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>
+
+<div class="card glass table-card">
+  <h3>Check-ins on {{ day.strftime('%d %b %Y') }}</h3>
+  {% if not records %}
+    <div class="empty-state"><h3>No check-ins</h3><p class="muted">Nobody has checked in yet for this day.</p></div>
+  {% else %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Student</th><th>Course</th><th>Section</th><th>Checked in at</th></tr></thead>
+      <tbody>
+        {% for r in records %}
+          <tr>
+            <td>{{ r.student.name }}</td>
+            <td>{{ r.entry.course.code if r.entry and r.entry.course else '-' }}</td>
+            <td>{{ r.entry.section.label if r.entry and r.entry.section else '-' }}</td>
+            <td class="muted">{{ r.checked_in_at.strftime('%H:%M') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

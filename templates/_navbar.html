@@ -1,0 +1,33 @@
+<header class="site-header">
+  <div class="container nav">
+    <a class="brand" href="{{ url_for('main.index') }}">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" width="36" height="36">
+      {{ app_name }}
+    </a>
+
+    <nav class="nav-links" aria-label="Main">
+      <a href="{{ url_for('main.index') }}#features">Features</a>
+      <a href="{{ url_for('main.index') }}#how-it-works">How it works</a>
+      <a href="{{ url_for('main.index') }}#dashboard">Dashboard</a>
+    </nav>
+
+    <div class="nav-actions">
+      {% include "_theme_toggle.html" %}
+      {% if current_user.is_authenticated %}
+        <a class="btn btn-primary btn-sm"
+           href="{{ url_for('admin.dashboard' if current_user.role == 'admin' else 'student.dashboard') }}">Open dashboard</a>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
+        </form>
+      {% else %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('auth.login', role='student') }}">Student sign in</a>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login', role='admin') }}">Admin sign in</a>
+      {% endif %}
+    </div>
+
+    <button type="button" class="icon-btn nav-toggle" data-nav-toggle aria-expanded="false" aria-label="Open menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </div>
+</header>

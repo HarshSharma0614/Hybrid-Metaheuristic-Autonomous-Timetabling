@@ -1,0 +1,45 @@
+{# Shared layout for every signed-in page: sidebar + top bar. #}
+{% extends "base.html" %}
+
+{% block body %}
+<div class="app">
+  <div class="scrim" data-sidebar-close></div>
+  {% include "_sidebar.html" %}
+
+  <div class="app-main">
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-btn" data-sidebar-open aria-expanded="false" aria-label="Open navigation menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <h1>{% block page_title %}{% endblock %}</h1>
+      {% if current_user.role == 'admin' %}
+        <nav class="topbar-links" aria-label="Quick navigation">
+          {% set quick_links = [
+            ("Dashboard", "admin.dashboard"),
+            ("Timetable", "admin.timetable"),
+            ("Courses", "admin.courses_list"),
+            ("Teachers", "admin.teachers_list"),
+            ("Rooms", "admin.classrooms_list"),
+            ("Analytics", "admin.analytics"),
+            ("AI Assistant", "admin.ai_assistant_home")
+          ] %}
+          {% for label, endpoint in quick_links %}
+            <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ label }}</a>
+          {% endfor %}
+        </nav>
+      {% endif %}
+      <span class="spacer"></span>
+      {% include "_theme_toggle.html" %}
+      <div class="user-chip">
+        <span class="avatar" aria-hidden="true">{{ current_user.name[:1]|upper }}</span>
+        <span class="who"><b>{{ current_user.name }}</b><small>{{ current_user.role|capitalize }}</small></span>
+      </div>
+    </header>
+
+    <main class="page">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% include "_ai_character.html" %}
+{% endblock %}

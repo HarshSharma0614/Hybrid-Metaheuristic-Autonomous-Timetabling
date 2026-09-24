@@ -1,0 +1,50 @@
+{% extends "app_base.html" %}
+{% block title %}Constraint settings - {{ app_name }}{% endblock %}
+{% block page_title %}Constraint settings{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Soft constraints describe what makes a timetable <em>good</em>. The optimiser adds up each penalty multiplied by its weight,
+  so a bigger weight means "try harder to avoid this". Changes apply to timetables you generate from now on.</p>
+
+<form method="post" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card glass table-card">
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="sr-only">Soft constraints</caption>
+        <thead><tr><th scope="col">On</th><th scope="col">Constraint</th><th scope="col" class="cell-wrap">What it penalises</th><th scope="col">Weight (0 to {{ max_weight }})</th><th scope="col">Default</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td><label class="check"><input type="checkbox" name="enabled_{{ row.key }}" value="1" {{ 'checked' if row.enabled }}><span class="sr-only">Enable {{ row.name }}</span></label></td>
+              <td><b>{{ row.name }}</b></td>
+              <td class="cell-wrap">{{ row.description }}</td>
+              <td class="field weight-cell">
+                <input name="weight_{{ row.key }}" type="number" min="0" max="{{ max_weight }}" aria-label="Weight for {{ row.name }}"
+                       value="{{ row.weight_text if row.weight_text is defined else row.weight }}" {{ 'class=has-error' if errors['weight_' ~ row.key] }}>
+                {% if errors['weight_' ~ row.key] %}<div class="error-text">{{ errors['weight_' ~ row.key] }}</div>{% endif %}
+              </td>
+              <td>{{ row.default }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="form-actions" style="padding: 0 0.5rem">
+      <button class="btn btn-primary" type="submit">Save settings</button>
+    </div>
+  </div>
+</form>
+<form method="post" action="{{ url_for('admin.constraints_reset') }}" data-confirm="Reset every soft constraint to its default weight?" style="margin-top:.8rem">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn btn-ghost btn-sm" type="submit">Reset to defaults</button>
+</form>
+
+<section class="card glass" style="margin-top:1.5rem">
+  <h3><i data-lucide="lock"></i> Hard constraints (always enforced)</h3>
+  <p class="muted">A timetable that breaks any of these is never saved. They cannot be switched off.</p>
+  <ol class="rule-list">
+    {% for n, name, text in hard %}<li><b>{{ name }}.</b> {{ text }}</li>{% endfor %}
+  </ol>
+</section>
+{% endblock %}

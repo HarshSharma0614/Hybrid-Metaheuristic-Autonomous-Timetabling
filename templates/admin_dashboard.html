@@ -1,0 +1,292 @@
+{% extends "app_base.html" %}
+{% block title %}Admin dashboard - {{ app_name }}{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-intro">
+  <h2>Welcome back, {{ current_user.name.split()[0] }}</h2>
+  <p>Here is where your timetable data stands right now.</p>
+</div>
+
+{% include "_default_password_banner.html" %}
+
+{# ---------- KPI row: every number is a real query in routes/admin.py ---------- #}
+<div class="dash-kpi-row">
+  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-cyan)">
+    <div class="kpi-icon"><i data-lucide="calendar-check"></i></div>
+    <b data-count="{{ stats.entries }}">{{ stats.entries }}</b>
+    <span class="kpi-label">Total classes</span>
+  </div>
+  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-purple)">
+    <div class="kpi-icon"><i data-lucide="users"></i></div>
+    <b data-count="{{ stats.teachers }}">{{ stats.teachers }}</b>
+    <span class="kpi-label">Teachers</span>
+  </div>
+  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-amber)">
+    <div class="kpi-icon"><i data-lucide="door-open"></i></div>
+    <b data-count="{{ stats.rooms }}">{{ stats.rooms }}</b>
+    <span class="kpi-label">Rooms</span>
+  </div>
+  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-lime)">
+    <div class="kpi-icon"><i data-lucide="graduation-cap"></i></div>
+    <b data-count="{{ enrolled_students }}">{{ enrolled_students }}</b>
+    <span class="kpi-label">Enrolled students</span>
+  </div>
+  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-lime)">
+    <div class="kpi-icon"><i data-lucide="sparkles"></i></div>
+    {% if quality %}<b data-count="{{ quality.score }}">{{ quality.score }}</b>{% else %}<b class="is-text">-</b>{% endif %}
+    <span class="kpi-label">Timetable quality</span>
+  </div>
+  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-cyan)">
+    <div class="kpi-icon"><i data-lucide="shield-check"></i></div>
+    {% if conflicts is none %}<b class="is-text">No run yet</b>
+    {% elif conflicts is string %}<b class="is-text">{{ conflicts }}</b>
+    {% else %}<b data-count="{{ conflicts }}">{{ conflicts }}</b>{% endif %}
+    <span class="kpi-label">Conflicts</span>
+    {% if conflicts is not none and conflicts is not string %}<small class="muted" style="font-size:0.72rem">In the latest run</small>{% endif %}
+  </div>
+  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-purple)">
+    <div class="kpi-icon"><i data-lucide="percent"></i></div>
+    {% if room_utilization is none %}<b class="is-text">-</b>{% else %}<b data-count="{{ room_utilization }}">{{ room_utilization }}</b>{% endif %}
+    <span class="kpi-label">Room utilization</span>
+  </div>
+  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-amber)">
+    <div class="kpi-icon"><i data-lucide="timer"></i></div>
+    {% if last_generation and last_generation.runtime_seconds is not none %}
+      <b class="is-text">{{ '%.1f'|format(last_generation.runtime_seconds) }}s</b>
+    {% else %}<b class="is-text">-</b>{% endif %}
+    <span class="kpi-label">Generation time</span>
+  </div>
+</div>
+
+{# ---------- Row 1: Quality (30%) / Today's Schedule (40%) / Activity + Next class (30%) ---------- #}
+<div class="dash-row-asym">
+  <section class="card glass dash-card quality-panel" aria-labelledby="quality-title">
+    {% if quality %}
+      {% set circumference = 402 %}
+      {% set offset = circumference - (circumference * quality.score / 100) %}
+      <div class="quality-gauge">
+        <svg viewBox="0 0 148 148">
+          <circle class="track" cx="74" cy="74" r="64"></circle>
+          <circle class="value q-{{ 'good' if quality.band == 'good' else ('warn' if quality.band == 'warn' else 'bad') }}"
+                  cx="74" cy="74" r="64" style="stroke-dashoffset: {{ offset }}"></circle>
+        </svg>
+        <div class="quality-gauge-label">
+          <b data-count="{{ quality.score }}">{{ quality.score }}</b>
+          <span>/ 100</span>
+        </div>
+      </div>
+      <div>
+        <h3 id="quality-title">Timetable quality</h3>
+        <ul class="quality-breakdown">
+          {% for item in quality.breakdown[:6] %}
+            <li class="{{ item.status }}">
+              <i data-lucide="{{ 'circle-check' if item.status == 'ok' else ('triangle-alert' if item.status == 'warn' else 'circle-x') }}"></i>
+              <span>{{ item.text }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <div>
+        <h3 id="quality-title">Timetable quality</h3>
+        <p class="quality-empty">No completed run to score yet. <a href="{{ url_for('admin.generate') }}">Generate a timetable</a>.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card glass dash-card" aria-labelledby="schedule-title">
+    <div class="card-head">
+      <h3 id="schedule-title"><i data-lucide="calendar-days"></i> Today's schedule</h3>
+      <span class="muted" style="font-size:0.85rem">{{ today_name }}</span>
+    </div>
+    {% if not has_timetable %}
+      <p class="dash-empty">No timetable is published yet. <a href="{{ url_for('admin.generate') }}">Generate one</a> to see today's classes here.</p>
+    {% elif not today_cards %}
+      <p class="dash-empty">No classes are scheduled today.</p>
+    {% else %}
+      {% set accent_cycle = ["var(--accent-cyan)", "var(--accent-purple)", "var(--accent-amber)", "var(--accent-lime)"] %}
+      <div class="schedule-list">
+        {% for c in today_cards %}
+          <div class="schedule-row {{ 'is-next' if next_card and c.entry_id == next_card.entry_id }}">
+            <span class="schedule-time">{{ c.start }}</span>
+            <div class="schedule-main">
+              <strong>{{ c.course_name }}</strong>
+              <small>{{ c.teacher_name }} &middot; {{ c.room_number }} &middot; {{ c.section_label }}</small>
+            </div>
+            <span class="pill-tag" style="--tag-color: {{ accent_cycle[loop.index0 % 4] }}">{{ c.department_code }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if has_timetable %}
+      <p style="margin-top:1rem"><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.timetable') }}">View full timetable <i data-lucide="arrow-right"></i></a></p>
+    {% endif %}
+  </section>
+
+  <div class="stack-col">
+    <section class="card glass dash-card" aria-labelledby="activity-title">
+      <h3 id="activity-title"><i data-lucide="activity"></i> Scheduling activity</h3>
+      {% if not has_timetable %}
+        <p class="dash-empty">No timetable published yet.</p>
+      {% else %}
+        <div class="activity-bars">
+          {% for d in classes_per_day %}
+            <div class="activity-bar-col {{ 'is-today' if d.day == today_name }}">
+              <span class="activity-bar-count">{{ d.classes }}</span>
+              <div class="activity-bar-track"><div class="activity-bar-fill" style="height: {{ d.percent }}%"></div></div>
+              <small>{{ d.day[:3] }}</small>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="card glass dash-card next-class-card float-card glow-lime" aria-labelledby="next-title" style="--float-delay: 1.2s">
+      <span class="nc-eyebrow"><span class="dot"></span> Next class</span>
+      {% if next_card %}
+        <h3 id="next-title">{{ next_card.course_name }}</h3>
+        <p class="nc-meta">Room {{ next_card.room_number }} &middot; {{ next_card.teacher_name }}</p>
+        <div class="next-class-countdown" id="next-class-countdown" data-next-dt="{{ next_dt }}">--:--:--</div>
+      {% else %}
+        <h3 id="next-title">Nothing scheduled</h3>
+        <p class="nc-meta dash-empty" style="padding:0">Generate and publish a timetable to see the next class here.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+{# ---------- Row 2: Room utilization / Teacher workload ---------- #}
+<div class="dash-row-split">
+  <section class="card glass dash-card" aria-labelledby="room-util-title">
+    <h3 id="room-util-title"><i data-lucide="door-open"></i> Room utilization</h3>
+    {% if not room_type_util %}
+      <p class="dash-empty">No published timetable yet.</p>
+    {% else %}
+      {% set bar_colors = ["var(--accent-cyan)", "var(--accent-lime)", "var(--accent-amber)"] %}
+      <div class="hbar-list">
+        {% for r in room_type_util %}
+          <div class="hbar-row">
+            <div class="hbar-top"><span>{{ r.label }}</span><strong>{{ r.percent }}%</strong></div>
+            <div class="hbar-track"><div class="hbar-fill" style="width: {{ r.percent }}%; background: {{ bar_colors[loop.index0 % 3] }}"></div></div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card glass dash-card" aria-labelledby="workload-title">
+    <h3 id="workload-title"><i data-lucide="briefcase"></i> Teacher workload</h3>
+    {% if not teacher_workload %}
+      <p class="dash-empty">No published timetable yet.</p>
+    {% else %}
+      {% set bar_colors = ["var(--accent-purple)", "var(--accent-cyan)", "var(--accent-lime)", "var(--accent-amber)"] %}
+      <div class="hbar-list">
+        {% for t in teacher_workload %}
+          <div class="hbar-row">
+            <div class="hbar-top"><span>{{ t.name }}</span><strong>{{ t.classes }} classes</strong></div>
+            <div class="hbar-track"><div class="hbar-fill" style="width: {{ t.percent }}%; background: {{ bar_colors[loop.index0 % 4] }}"></div></div>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="muted" style="font-size:0.78rem;margin-top:0.6rem">Relative to your busiest teacher this week.</p>
+    {% endif %}
+  </section>
+</div>
+
+{# ---------- Row 3: AI assistant / Quick actions ---------- #}
+<div class="dash-row-split">
+  <section class="card glass dash-card ai-mini-card float-card glow-cyan" aria-labelledby="ai-mini-title" style="--float-delay: 2.4s">
+    <div class="card-head">
+      <h3 id="ai-mini-title"><i data-lucide="sparkles"></i> Timetable AI</h3>
+      <span class="ai-mini-status"><span class="dot"></span> AI online</span>
+    </div>
+    <p class="muted" style="margin:0">Ask anything about your schedule - answered from your real data.</p>
+    <form class="ai-mini-form" id="ai-mini-form" data-ask-url="{{ url_for('admin.ai_assistant_ask') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="text" name="question" maxlength="300" placeholder="e.g. Why is Monday overloaded?">
+      <button class="btn btn-primary btn-sm" type="submit"><i data-lucide="send"></i></button>
+    </form>
+    <p class="ai-mini-answer" id="ai-mini-answer">Try: "Which teacher has the highest idle time?"</p>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ai_assistant_home') }}">Open full assistant <i data-lucide="arrow-right"></i></a>
+  </section>
+
+  <section class="card glass dash-card" aria-labelledby="quick-title">
+    <h3 id="quick-title"><i data-lucide="zap"></i> Quick actions</h3>
+    <div class="quick-actions-grid">
+      <a class="quick-action-btn interactive-card glow-cyan" href="{{ url_for('admin.generate') }}"><i data-lucide="play"></i> Generate timetable</a>
+      <a class="quick-action-btn interactive-card glow-purple" href="{{ url_for('admin.timetable') }}"><i data-lucide="calendar"></i> View timetable</a>
+      <a class="quick-action-btn interactive-card glow-amber" href="{{ url_for('admin.teachers_new') }}"><i data-lucide="user-plus"></i> Add teacher</a>
+      <a class="quick-action-btn interactive-card glow-lime" href="{{ url_for('admin.classrooms_new') }}"><i data-lucide="door-open"></i> Add room</a>
+      <a class="quick-action-btn interactive-card glow-cyan" href="{{ url_for('admin.exports') }}"><i data-lucide="file-spreadsheet"></i> Export Excel</a>
+      {% if last_generation %}
+        <a class="quick-action-btn interactive-card glow-purple" href="{{ url_for('admin.generations_detail', gen_id=last_generation.id) }}"><i data-lucide="shield-check"></i> Run validation</a>
+      {% else %}
+        <a class="quick-action-btn interactive-card glow-cyan" href="{{ url_for('admin.generate') }}"><i data-lucide="shield-check"></i> Run validation</a>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<div class="two-col">
+  <section class="card glass" aria-labelledby="setup-title">
+    <h3 id="setup-title">Setup progress</h3>
+    <ul class="checklist">
+      {% for label, done, page in checklist %}
+        <li class="{{ 'done' if done else 'todo' }}">
+          <i data-lucide="{{ 'circle-check' if done else 'circle' }}"></i>
+          <span>{{ label }}</span>
+          {% if not done and page %}<a class="btn btn-ghost btn-sm checklist-go" href="{{ url_for(page) }}">Open</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if courses_without_teacher %}
+      <p class="note warn-note"><i data-lucide="triangle-alert"></i>
+        {{ courses_without_teacher }} course{{ '' if courses_without_teacher == 1 else 's' }} without a teacher.
+        <a href="{{ url_for('admin.courses_list') }}">Review courses</a></p>
+    {% endif %}
+  </section>
+
+  <section class="card glass" aria-labelledby="acct-title">
+    <h3 id="acct-title">Your account</h3>
+    <dl class="dl">
+      <dt>Name</dt><dd>{{ current_user.name }}</dd>
+      <dt>Email</dt><dd>{{ current_user.email }}</dd>
+      <dt>Role</dt><dd>Administrator</dd>
+    </dl>
+  </section>
+</div>
+
+{# ---------- Secondary figures: the rest of the raw counts, for reference ---------- #}
+<div class="stat-grid">
+  {% set cards = [
+    ("building-2", "Departments", stats.departments, "admin.departments_list"),
+    ("book-open", "Courses", stats.courses, "admin.courses_list"),
+    ("graduation-cap", "Sections", stats.sections, "admin.sections_list"),
+    ("clock", "Time slots", stats.timeslots, "admin.timeslots_list"),
+    ("user-round", "Student accounts", stats.students, "admin.users_list")
+  ] %}
+  {% for icon, label, value, endpoint in cards %}
+    <a class="stat glass stat-link interactive-card glow-cyan" href="{{ url_for(endpoint) }}">
+      <div class="stat-top"><span>{{ label }}</span><i data-lucide="{{ icon }}"></i></div>
+      <b data-count="{{ value }}">{{ value }}</b>
+    </a>
+  {% endfor %}
+  <div class="stat glass">
+    <div class="stat-top"><span>Soft penalty</span><i data-lucide="sparkles"></i></div>
+    {% if soft_score is not none %}
+      <b class="is-text">{{ '%g'|format(soft_score) }}</b><small>Published timetable, lower is better</small>
+    {% else %}<b class="is-text">-</b>{% endif %}
+  </div>
+  <div class="stat glass">
+    <div class="stat-top"><span>Last generated</span><i data-lucide="clock"></i></div>
+    {% if last_generation %}
+      <b class="is-text">{{ last_generation.generated_at.strftime('%d %b %Y') }}</b>
+      <small>{{ last_generation.generated_at.strftime('%H:%M') }} UTC, {{ last_generation.status }}</small>
+    {% else %}<b class="is-text">Never</b>{% endif %}
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endblock %}

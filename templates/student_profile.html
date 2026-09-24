@@ -1,0 +1,54 @@
+{% extends "app_base.html" %}
+{% block title %}My profile - {{ app_name }}{% endblock %}
+{% block page_title %}My profile{% endblock %}
+
+{% block content %}
+<div class="card glass form-card">
+  <p class="muted">Pick your department, semester and section so the app can show the right courses and timetable.</p>
+  {% if errors %}<div class="form-alert" role="alert"><i data-lucide="alert-circle"></i><span>Please fix the highlighted fields.</span></div>{% endif %}
+
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="department">Department</label>
+      <select id="department" name="department_id" {{ 'class=has-error' if errors.department_id }}>
+        <option value="">Not set</option>
+        {% for d in departments %}
+          <option value="{{ d.id }}" {{ 'selected' if values.department_id|string == d.id|string }}>{{ d.code }} - {{ d.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.department_id %}<div class="error-text">{{ errors.department_id }}</div>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="semester">Semester</label>
+      <select id="semester" name="semester" {{ 'class=has-error' if errors.semester }}>
+        <option value="">Not set</option>
+        {% for n in range(1, max_semester + 1) %}
+          <option value="{{ n }}" {{ 'selected' if values.semester|string == n|string }}>Semester {{ n }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.semester %}<div class="error-text">{{ errors.semester }}</div>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="section">Section</label>
+      <select id="section" name="section_id" {{ 'class=has-error' if errors.section_id }}>
+        <option value="">Not set</option>
+        {% for s in sections %}
+          <option value="{{ s.id }}" data-dept="{{ s.department_id }}" data-sem="{{ s.semester }}"
+                  {{ 'selected' if values.section_id|string == s.id|string }}>{{ s.label }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.section_id %}<div class="error-text">{{ errors.section_id }}</div>
+      {% else %}<div class="hint">Only sections of your department and semester are shown.</div>{% endif %}
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save profile</button>
+      <a class="btn btn-ghost" href="{{ url_for('student.dashboard') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

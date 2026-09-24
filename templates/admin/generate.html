@@ -1,0 +1,86 @@
+{% extends "app_base.html" %}
+{% from "admin/_issues.html" import issue_list %}
+{% block title %}Generate timetable - {{ app_name }}{% endblock %}
+{% block page_title %}Generate timetable{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Two stages: CP-SAT first finds a timetable that obeys every hard rule, then Simulated Annealing improves it
+  (fewer gaps, more preferred slots). Nothing is saved unless it passes all ten hard rules.</p>
+
+<div class="overview-grid">
+  {% for label, value in [("Classes to place", overview.classes), ("Courses", overview.courses), ("Sections", overview.sections), ("Teachers", overview.teachers), ("Rooms in service", overview.rooms), ("Time slots", overview.slots)] %}
+    <div class="mini-stat glass"><b>{{ value }}</b><span>{{ label }}</span></div>
+  {% endfor %}
+</div>
+
+<section class="card glass" aria-labelledby="check-title">
+  <h3 id="check-title">1. Input validation</h3>
+  {% if not issues %}
+    <p class="ok-line"><i data-lucide="circle-check"></i> Your data passed every pre-check.</p>
+  {% else %}
+    {% if blocked %}
+      <p><strong>A valid timetable is impossible with the current data.</strong> Fix the errors below, then come back.</p>
+    {% else %}
+      <p class="ok-line"><i data-lucide="circle-check"></i> No blocking problems. A few things are worth a look:</p>
+    {% endif %}
+    {{ issue_list(issues) }}
+  {% endif %}
+</section>
+
+<section class="card glass" aria-labelledby="run-title" style="margin-top:1rem">
+  <h3 id="run-title">2. Generate</h3>
+  {% if running %}
+    <p>A timetable is already being generated. <a href="{{ url_for('admin.generations_detail', gen_id=running.id) }}">Watch its progress</a>.</p>
+  {% endif %}
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field-row">
+      <div class="field">
+        <label for="time_limit">Time limit (seconds)</label>
+        <input id="time_limit" name="time_limit" type="number" min="5" max="{{ max_limit }}" value="{{ settings.time_limit }}" {{ 'class=has-error' if errors.time_limit }}>
+        {% if errors.time_limit %}<div class="error-text">{{ errors.time_limit }}</div>{% else %}<div class="hint">How long CP-SAT may think (5 to {{ max_limit }}). Small colleges finish in under a second.</div>{% endif %}
+      </div>
+      <div class="field">
+        <label for="seed">Random seed</label>
+        <input id="seed" name="seed" type="number" min="0" max="1000000" value="{{ settings.seed }}" {{ 'class=has-error' if errors.seed }}>
+        {% if errors.seed %}<div class="error-text">{{ errors.seed }}</div>{% else %}<div class="hint">The same seed and data give the same timetable (for small colleges). Change it for a different one.</div>{% endif %}
+      </div>
+    </div>
+    <fieldset class="field opt-box">
+      <legend>Optimisation (Simulated Annealing)</legend>
+      <label class="check"><input type="checkbox" name="optimize" value="1" id="optimize" {{ 'checked' if settings.optimize }}>
+        <span>Improve the timetable after CP-SAT finds it</span></label>
+      <div class="field-row" style="margin-top:.8rem">
+        <div class="field">
+          <label for="sa_iterations">Optimiser steps</label>
+          <input id="sa_iterations" name="sa_iterations" type="number" min="1000" max="1000000" value="{{ settings.sa_iterations }}" {{ 'class=has-error' if errors.sa_iterations }}>
+          {% if errors.sa_iterations %}<div class="error-text">{{ errors.sa_iterations }}</div>{% else %}<div class="hint">50 000 takes about a second for a small college. More steps can find slightly better timetables.</div>{% endif %}
+        </div>
+        <div class="field">
+          <label for="sa_time_limit">Optimiser time limit (seconds)</label>
+          <input id="sa_time_limit" name="sa_time_limit" type="number" min="5" max="{{ max_limit }}" value="{{ settings.sa_time_limit }}" {{ 'class=has-error' if errors.sa_time_limit }}>
+          {% if errors.sa_time_limit %}<div class="error-text">{{ errors.sa_time_limit }}</div>{% else %}<div class="hint">The search stops at whichever comes first, the steps or this limit.</div>{% endif %}
+        </div>
+      </div>
+      <p class="muted opt-weights">Active penalties:
+        {% for name, weight in weights %}<span class="pill {{ 'pill-muted' if weight is none else 'pill-ok' }}">{{ name }}{% if weight is not none %}: {{ weight }}{% else %}: off{% endif %}</span> {% endfor %}
+        <a href="{{ url_for('admin.constraints') }}">Change weights</a></p>
+    </fieldset>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit" {{ 'disabled' if blocked or running }}>
+        <i data-lucide="wand-sparkles"></i> Generate timetable
+      </button>
+      <a class="btn btn-ghost" href="{{ url_for('admin.generations_list') }}">Run history</a>
+    </div>
+    {% if blocked %}<p class="note">The button is off until the errors above are fixed.</p>{% endif %}
+  </form>
+</section>
+
+<details class="card glass rules-box" style="margin-top:1rem">
+  <summary>The 10 hard rules every timetable must satisfy</summary>
+  <ol class="rule-list">
+    {% for n, name, text in constraints %}<li><b>{{ name }}.</b> {{ text }}</li>{% endfor %}
+  </ol>
+</details>
+{% endblock %}

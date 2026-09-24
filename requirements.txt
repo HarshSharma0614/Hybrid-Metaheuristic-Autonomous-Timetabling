@@ -1,0 +1,16 @@
+# Web framework and database
+Flask>=3.0,<4.0
+Flask-SQLAlchemy>=3.1,<4.0
+SQLAlchemy>=2.0,<3.0
+Flask-Login>=0.6.3,<0.7
+Flask-WTF>=1.2,<2.0
+
+# Timetable optimisation (used from Phase 3 onwards)
+ortools>=9.11
+
+# CSV / Excel import and export (used from Phase 5 onwards)
+pandas>=2.0
+openpyxl>=3.1
+
+# Testing
+pytest>=8.0

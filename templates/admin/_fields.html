@@ -1,0 +1,83 @@
+{# Macros that draw one form field of each kind. `values` = what to show, `errors` = messages. #}
+
+{% macro slot_grid(grid, name, selected) %}
+  {% if grid.periods %}
+  <div class="slot-grid-wrap" data-slot-grid>
+    <div class="slot-tools">
+      <button type="button" class="btn btn-ghost btn-sm" data-grid-all>Select all</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-grid-none>Clear</button>
+      <span class="muted">Click a day name to toggle its column.</span>
+    </div>
+    <div class="table-wrap">
+      <table class="slot-grid">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Period</span></th>
+            {% for d in grid.days %}
+              <th scope="col"><button type="button" class="col-toggle" data-grid-col="{{ d }}">{{ d[:3] }}</button></th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for period in grid.periods %}
+            <tr>
+              <th scope="row">P{{ period.index }} <small>{{ period.time }}</small></th>
+              {% for d in grid.days %}
+                {% set slot = period.cells[d] %}
+                <td>
+                  {% if slot %}
+                    <label class="slot-check">
+                      <input type="checkbox" name="{{ name }}" value="{{ slot.id }}" data-day="{{ d }}"
+                             {{ 'checked' if slot.id|string in selected }}>
+                      <span class="sr-only">{{ slot.label }}</span>
+                    </label>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+    <p class="muted">No time slots exist yet, so availability is unlimited.
+      <a href="{{ url_for('admin.timeslots_bulk') }}">Create time slots</a> first to set availability.</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro render_field(f, values, errors, slot_grid_data=none) %}
+  {% set val = values.get(f.name, '') %}
+  {% set err = errors.get(f.name) %}
+  {% if f.kind == 'checkbox' %}
+    <div class="field">
+      <label class="check"><input type="checkbox" name="{{ f.name }}" value="1" {{ 'checked' if val }}>
+        <span>{{ f.label }}</span></label>
+      {% if f.hint %}<div class="hint">{{ f.hint }}</div>{% endif %}
+    </div>
+  {% else %}
+    <div class="field {{ 'field-wide' if f.kind == 'slots' }}">
+      <label for="f-{{ f.name }}">{{ f.label }}{% if not f.required %} <span class="muted">(optional)</span>{% endif %}</label>
+      {% if f.kind == 'select' %}
+        <select id="f-{{ f.name }}" name="{{ f.name }}" {{ 'required' if f.required }} {{ 'class=has-error' if err }}>
+          {% if not f.required or f.blank %}<option value="">{{ f.blank or 'Not set' }}</option>{% endif %}
+          {% if f.required and not val %}<option value="" disabled selected>Choose...</option>{% endif %}
+          {% for o in f.options %}
+            <option value="{{ o.value }}" {{ 'selected' if val|string == o.value|string }}
+              {% for k, v in o.data.items() %}data-{{ k }}="{{ v }}" {% endfor %}>{{ o.label }}</option>
+          {% endfor %}
+        </select>
+      {% elif f.kind == 'slots' %}
+        {{ slot_grid(slot_grid_data, f.name, val) if slot_grid_data else '' }}
+      {% else %}
+        <input id="f-{{ f.name }}" name="{{ f.name }}" type="{{ f.kind }}" value="{{ val if f.kind != 'password' else '' }}"
+               {{ 'required' if f.required }}
+               {% if f.min is not none %}min="{{ f.min }}"{% endif %} {% if f.max is not none %}max="{{ f.max }}"{% endif %}
+               {% if f.autocomplete %}autocomplete="{{ f.autocomplete }}"{% endif %}
+               {{ 'class=has-error' if err }}>
+      {% endif %}
+      {% if err %}<div class="error-text">{{ err }}</div>
+      {% elif f.hint %}<div class="hint">{{ f.hint }}</div>{% endif %}
+    </div>
+  {% endif %}
+{% endmacro %}

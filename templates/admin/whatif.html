@@ -1,0 +1,106 @@
+{% extends "app_base.html" %}
+{% block title %}What-If Simulator - {{ app_name }}{% endblock %}
+{% block page_title %}What-If Simulator{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Check the impact of a change against your <strong>currently published</strong> timetable.
+  Nothing here is saved - it only tells you what would need to be rescheduled.</p>
+
+{% if not has_timetable %}
+  <div class="card glass empty-state"><h3>No published timetable</h3>
+    <p class="muted">Generate and publish a timetable first, then come back to simulate changes.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.generate') }}">Generate timetable</a></div>
+{% else %}
+  <div class="two-col">
+    <section class="card glass" aria-labelledby="sim-title">
+      <h3 id="sim-title">Simulate a change</h3>
+
+      <form method="post" action="{{ url_for('admin.whatif_run') }}" class="whatif-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="scenario">Scenario</label>
+          <select id="scenario" name="scenario" data-whatif-scenario>
+            {% for key, label in scenarios.items() %}
+              <option value="{{ key }}" {{ 'selected' if key == selected_scenario }}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field whatif-field" data-for="remove_room reduce_capacity">
+          <label for="room_id">Room</label>
+          <select id="room_id" name="room_id">
+            {% for r in rooms %}<option value="{{ r.id }}">{{ r.room_number }} ({{ r.building }}, {{ r.capacity }} seats)</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="field whatif-field" data-for="reduce_capacity">
+          <label for="new_capacity">New capacity</label>
+          <input id="new_capacity" name="new_capacity" type="number" min="1" value="10">
+        </div>
+
+        <div class="field whatif-field" data-for="remove_teacher">
+          <label for="teacher_id">Teacher</label>
+          <select id="teacher_id" name="teacher_id">
+            {% for t in teachers %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="field whatif-field" data-for="disable_slot">
+          <label for="slot_id">Time slot</label>
+          <select id="slot_id" name="slot_id">
+            {% for s in slots %}<option value="{{ s.id }}">{{ slot_label(s) }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <button class="btn btn-primary" type="submit"><i data-lucide="git-branch"></i> Run simulation</button>
+      </form>
+    </section>
+
+    <section class="card glass" aria-labelledby="result-title">
+      <h3 id="result-title">Result</h3>
+      {% if not result %}
+        <p class="muted">Choose a scenario and run it to see the impact here.</p>
+      {% else %}
+        <p><strong>{{ result.title }}</strong></p>
+        {% if result.feasible %}
+          <p class="ok-line"><i data-lucide="circle-check"></i> No classes in the published timetable are affected. This change looks safe.</p>
+        {% else %}
+          <p class="note warn-note"><i data-lucide="triangle-alert"></i>
+            {{ result.affected_count }} of {{ result.total_classes }} classes ({{ result.percent_affected }}%)
+            would need a new slot, room or teacher.</p>
+          <table class="table">
+            <thead><tr><th>Course</th><th>Section</th><th>Teacher</th><th>Room</th><th>When</th></tr></thead>
+            <tbody>
+              {% for a in result.affected %}
+                <tr><td>{{ a.course }}</td><td>{{ a.section }}</td><td>{{ a.teacher }}</td><td>{{ a.room }}</td><td>{{ a.day }} {{ a.time }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% if result.affected_count > result.affected|length %}
+            <p class="muted">...and {{ result.affected_count - result.affected|length }} more.</p>
+          {% endif %}
+          <p class="muted" style="margin-top:0.8rem">To find a real replacement schedule, apply the change to your
+            data (e.g. mark the room out of service) and run <a href="{{ url_for('admin.generate') }}">Generate timetable</a> again -
+            this simulator only shows what would break, it does not invent a new timetable.</p>
+        {% endif %}
+      {% endif %}
+    </section>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    function sync() {
+      var scenario = document.getElementById("scenario").value;
+      document.querySelectorAll(".whatif-field").forEach(function (el) {
+        var show = el.dataset.for.split(" ").indexOf(scenario) > -1;
+        el.style.display = show ? "" : "none";
+      });
+    }
+    var sel = document.querySelector("[data-whatif-scenario]");
+    if (sel) { sel.addEventListener("change", sync); sync(); }
+  })();
+</script>
+{% endblock %}

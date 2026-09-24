@@ -1,0 +1,48 @@
+{% extends "app_base.html" %}
+{% block title %}Run history - {{ app_name }}{% endblock %}
+{% block page_title %}Run history{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Every time you press Generate, the result is kept here: the timetables that were built and the attempts that were impossible.</p>
+<div class="toolbar">
+  <span></span>
+  <div class="toolbar-actions"><a class="btn btn-primary btn-sm" href="{{ url_for('admin.generate') }}"><i data-lucide="wand-sparkles"></i> Generate timetable</a></div>
+</div>
+
+<div class="card glass table-card">
+  {% if runs %}
+  <div class="table-wrap">
+    <table class="table">
+      <caption class="sr-only">Timetable generation runs</caption>
+      <thead><tr><th scope="col">Run</th><th scope="col">Started (UTC)</th><th scope="col">Result</th><th scope="col">Classes</th><th scope="col">Violations</th><th scope="col">Soft penalty</th><th scope="col">Time</th><th scope="col">Summary</th><th scope="col" class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+        {% for run in runs %}
+          <tr>
+            <td>#{{ run.id }}</td>
+            <td>{{ run.generated_at.strftime('%d %b %Y %H:%M') }}</td>
+            <td><span class="pill pill-{{ {'completed': 'ok', 'infeasible': 'warn', 'failed': 'danger', 'running': 'muted'}.get(run.status, 'muted') }}">{{ run.status|capitalize }}</span></td>
+            <td>{{ counts.get(run.id, '-') }}</td>
+            <td>{{ run.hard_constraint_violations if run.status in ('completed', 'failed') else '-' }}</td>
+            <td>{{ '%g'|format(run.soft_constraint_score) if run.soft_constraint_score is not none else '-' }}</td>
+            <td>{{ '%.2f s'|format(run.runtime_seconds) if run.runtime_seconds is not none else '-' }}</td>
+            <td class="cell-wrap">{{ run.message or '' }}</td>
+            <td class="col-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.generations_detail', gen_id=run.id) }}">Open</a>
+              {% if run.status != 'running' %}
+              <form method="post" action="{{ url_for('admin.generations_delete', gen_id=run.id) }}" data-confirm="Delete run #{{ run.id }}? Its timetable will be removed.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state"><h3>No runs yet</h3><p class="muted">Generate your first timetable to see it here.</p>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.generate') }}">Generate timetable</a></div>
+  {% endif %}
+</div>
+{% endblock %}
