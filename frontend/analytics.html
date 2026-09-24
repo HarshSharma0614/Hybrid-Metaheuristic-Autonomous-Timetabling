@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Timetabler — Analytics</title>
+  <link rel="stylesheet" href="/ui/css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <span class="brand">🗓 Timetabler</span>
+    <nav>
+      <a href="/ui/import.html">Import</a>
+      <a href="/ui/solve.html">Solve</a>
+      <a href="/ui/schedules.html">Schedules</a>
+      <a href="/ui/analytics.html" class="active">Analytics</a>
+      <a href="/ui/audit.html" id="audit-link">Audit</a>
+    </nav>
+    <span class="spacer"></span>
+    <button class="btn-link" id="logout-btn">Log out</button>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="card-row">
+        <h1>Analytics</h1>
+        <button id="refresh-btn">Refresh charts</button>
+      </div>
+      <label>Schedule version (for room utilisation &amp; faculty load)
+        <select id="version-select"><option value="">Loading schedules…</option></select>
+      </label>
+      <div id="analytics-error" class="error-banner hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2>Room utilisation</h2>
+      <div id="room-util-loading" class="spinner"></div>
+      <canvas id="room-util-chart" height="220"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Faculty load balance</h2>
+      <div id="faculty-load-loading" class="spinner"></div>
+      <canvas id="faculty-load-chart" height="220"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Gap-hours trend</h2>
+      <p class="muted">Average student gap-hours across every completed solve, oldest first.</p>
+      <div id="gap-trend-loading" class="spinner"></div>
+      <canvas id="gap-trend-chart" height="220"></canvas>
+      <p id="gap-trend-empty" class="muted hidden">Not enough solve history yet to plot a trend.</p>
+    </div>
+  </main>
+
+  <script src="/ui/js/auth.js"></script>
+  <script src="/ui/js/api.js"></script>
+  <script src="/ui/js/analytics.js"></script>
+</body>
+</html>

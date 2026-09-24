@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Timetabler — Import</title>
+  <link rel="stylesheet" href="/ui/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <span class="brand">🗓 Timetabler</span>
+    <nav>
+      <a href="/ui/import.html" class="active">Import</a>
+      <a href="/ui/solve.html">Solve</a>
+      <a href="/ui/schedules.html">Schedules</a>
+      <a href="/ui/analytics.html">Analytics</a>
+      <a href="/ui/audit.html" id="audit-link">Audit</a>
+    </nav>
+    <span class="spacer"></span>
+    <button class="btn-link" id="logout-btn">Log out</button>
+  </header>
+
+  <main>
+    <div class="card">
+      <h1>Import data</h1>
+      <p>Upload any combination of the entity files below (CSV or XLSX). Each file is
+        upserted independently — you don't need to provide all six at once.</p>
+
+      <form id="import-form">
+        <div class="grid-3">
+          <label>Courses <input type="file" id="f-courses" accept=".xlsx,.xls,.csv"></label>
+          <label>Rooms <input type="file" id="f-rooms" accept=".xlsx,.xls,.csv"></label>
+          <label>Instructors <input type="file" id="f-instructors" accept=".xlsx,.xls,.csv"></label>
+          <label>Timeslots <input type="file" id="f-timeslots" accept=".xlsx,.xls,.csv"></label>
+          <label>Sections <input type="file" id="f-sections" accept=".xlsx,.xls,.csv"></label>
+          <label>Enrollments <input type="file" id="f-enrollments" accept=".xlsx,.xls,.csv"></label>
+        </div>
+        <button type="submit" class="btn-primary" id="upload-btn">Upload</button>
+      </form>
+
+      <div id="upload-error" class="error-banner hidden"></div>
+
+      <div id="upload-result" class="hidden" style="margin-top:1.25rem;">
+        <h3>Imported</h3>
+        <table>
+          <thead><tr><th>Entity</th><th>Rows upserted</th></tr></thead>
+          <tbody id="imported-body"></tbody>
+        </table>
+        <div id="preflight-summary" style="margin-top:1rem;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-row">
+        <h2>Data readiness</h2>
+        <button id="validate-btn">Validate current data</button>
+      </div>
+      <div id="validate-out"></div>
+    </div>
+  </main>
+
+  <script src="/ui/js/auth.js"></script>
+  <script src="/ui/js/api.js"></script>
+  <script src="/ui/js/import.js"></script>
+</body>
+</html>

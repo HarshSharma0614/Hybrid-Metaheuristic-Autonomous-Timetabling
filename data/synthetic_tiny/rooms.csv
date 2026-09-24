@@ -1,0 +1,4 @@
+id,tenant_id,code,capacity,equipment,building
+b74d0fb1-32e7-0629-8fad-c1a606cb0fb3,bdd640fb-0667-1ad1-1c80-317fa3b1799d,R101,30,,MainBuilding
+6b65a6a4-8b81-48f6-b38a-088ca65ed389,bdd640fb-0667-1ad1-1c80-317fa3b1799d,R102,25,,MainBuilding
+47378190-96da-1dac-72ff-5d2a386ecbe0,bdd640fb-0667-1ad1-1c80-317fa3b1799d,LAB01,20,lab,ScienceBuilding
