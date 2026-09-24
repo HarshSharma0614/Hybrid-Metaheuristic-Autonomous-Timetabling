@@ -1,4 +1,0 @@
-id,tenant_id,name,email,available_slot_ids,preferred_slot_ids
-c241330b-01a9-e71f-de8a-774bcf36d58b,bdd640fb-0667-1ad1-1c80-317fa3b1799d,Prof. Alice Smith,alice@uni.edu,1;2;3;4;5;6;7;8,1;2;5;6
-6c307511-b2b9-437a-28df-6ec4ce4a2bbd,bdd640fb-0667-1ad1-1c80-317fa3b1799d,Prof. Bob Jones,bob@uni.edu,1;2;3;4;5;6;7;8,3;4;7;8
-371ecd7b-27cd-8130-4722-9389571aa876,bdd640fb-0667-1ad1-1c80-317fa3b1799d,Prof. Carol Lee,carol@uni.edu,1;2;5;6,1;5

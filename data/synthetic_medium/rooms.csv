@@ -1,9 +1,0 @@
-id,tenant_id,code,capacity,equipment,building
-c51155ff-e7a3-7e81-63b4-c08b6b8e869f,bdd640fb-0667-1ad1-1c80-317fa3b1799d,R-001,60,,MainBuilding
-05000bc6-b20d-cb6e-f231-1f1795863a76,bdd640fb-0667-1ad1-1c80-317fa3b1799d,R-002,50,,MainBuilding
-9360715f-c3fe-0183-e172-b725db52ca58,bdd640fb-0667-1ad1-1c80-317fa3b1799d,R-003,45,,MainBuilding
-f1578470-0182-67c4-7a1b-58066160a6b4,bdd640fb-0667-1ad1-1c80-317fa3b1799d,R-004,40,,MainBuilding
-63d62a39-c0e3-befd-4c71-e0fe5a0cdd7c,bdd640fb-0667-1ad1-1c80-317fa3b1799d,R-005,35,,ScienceBuilding
-d5f25073-f414-02b1-e442-9ebbda7b9095,bdd640fb-0667-1ad1-1c80-317fa3b1799d,R-006,30,,ScienceBuilding
-bc10fa52-bf5d-2fdf-89c8-d2ab6b44fa8d,bdd640fb-0667-1ad1-1c80-317fa3b1799d,LAB-001,25,lab,ScienceBuilding
-e5d6f6e6-9a6e-c2f5-ccc4-29038bcf53a1,bdd640fb-0667-1ad1-1c80-317fa3b1799d,LAB-002,20,lab;computer,TechBuilding

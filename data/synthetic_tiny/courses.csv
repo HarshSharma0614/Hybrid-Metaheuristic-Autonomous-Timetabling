@@ -1,6 +1,0 @@
-id,tenant_id,code,title,credit_hours
-23b8c1e9-3924-56de-3eb1-3b9046685257,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC101,Intro to Computer Science,3
-bd9c66b3-ad3c-2d6d-1a3d-1fa7bc8960a9,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC201,Data Structures,3
-972a8469-1641-9f82-8b9d-2434e465e150,bdd640fb-0667-1ad1-1c80-317fa3b1799d,CSC301,Algorithms,3
-17fc695a-07a0-ca6e-0822-e8f36c031199,bdd640fb-0667-1ad1-1c80-317fa3b1799d,MAT101,Calculus I,3
-9a1de644-815e-f6d1-3b8f-aa1837f8a88b,bdd640fb-0667-1ad1-1c80-317fa3b1799d,PHY101,Physics I with Lab,4
