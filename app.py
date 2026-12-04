@@ -34,9 +34,18 @@ def create_app(config_object=None):
                 "Set a strong SECRET_KEY in Render Environment settings."
             )
 
-    # Make sure all writable runtime folders exist (local or mounted persistent disk).
+    # Make sure the SQLite parent directory and all writable runtime folders exist
+    # (local folders in development, or mounted /var/data subpaths on Render).
+    db_uri = str(app.config.get("SQLALCHEMY_DATABASE_URI") or "")
+    if db_uri.startswith("sqlite:///") and ":memory:" not in db_uri:
+        db_file_path = db_uri[len("sqlite:///"):]
+        db_parent = os.path.dirname(db_file_path)
+        if db_parent:
+            os.makedirs(db_parent, exist_ok=True)
+
     for folder_key in (
         "UPLOAD_FOLDER",
+        "REPORTS_DIR",
         "EXPORT_FOLDER",
         "ML_ARTIFACTS_DIR",
         "ML_PRIVATE_UPLOADS_DIR",

@@ -34,6 +34,7 @@ def health():
     payload = {
         "status": "ok" if db_ok else "degraded",
         "database": "ok" if db_ok else "error",
+        "database_backend": "sqlite",
         "ml_artifacts_present": artifacts_present,
         "ml_models_total": len(MODEL_KEYS),
         "storage": "persistent" if current_app.config.get("PERSISTENT_DATA_DIR") else "local",

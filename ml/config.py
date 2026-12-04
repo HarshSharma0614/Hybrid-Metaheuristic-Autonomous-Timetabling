@@ -47,15 +47,15 @@ UCI_DIR = RAW_DIR / "uci_student_performance"
 AISHE_DIR = RAW_DIR / "aishe"
 INSTITUTIONAL_DIR = RAW_DIR / "institutional"
 SYNTHETIC_DIR = DATASET_ROOT / "synthetic"
-PROCESSED_DIR = _env_or_persistent("ML_PROCESSED_DIR", "processed", DATASET_ROOT / "processed")
+PROCESSED_DIR = _env_or_persistent("ML_PROCESSED_DIR", "reports/processed", DATASET_ROOT / "processed")
 TEMPLATES_DIR = DATASET_ROOT / "templates"
-MANIFESTS_DIR = _env_or_persistent("ML_MANIFESTS_DIR", "uploads_manifest", DATASET_ROOT / "uploads_manifest")
+MANIFESTS_DIR = _env_or_persistent("ML_MANIFESTS_DIR", "uploads/manifests", DATASET_ROOT / "uploads_manifest")
 
 INSTANCE_DIR = PROJECT_ROOT / "instance"
-PRIVATE_UPLOADS_DIR = _env_or_persistent("ML_PRIVATE_UPLOADS_DIR", "ml_uploads", INSTANCE_DIR / "ml_uploads")
+PRIVATE_UPLOADS_DIR = _env_or_persistent("ML_PRIVATE_UPLOADS_DIR", "uploads/ml_datasets", INSTANCE_DIR / "ml_uploads")
 
 # Separate artifact roots so real/production and demo/synthetic models NEVER mix
-ARTIFACTS_DIR = _env_or_persistent("ML_ARTIFACTS_DIR", "ml_artifacts", PROJECT_ROOT / "ml" / "artifacts")
+ARTIFACTS_DIR = _env_or_persistent("ML_ARTIFACTS_DIR", "ml/artifacts", PROJECT_ROOT / "ml" / "artifacts")
 ARTIFACTS_REAL_DIR = ARTIFACTS_DIR / "real"
 ARTIFACTS_DEMO_DIR = ARTIFACTS_DIR / "demo"
 
@@ -63,12 +63,12 @@ ARTIFACTS_DEMO_DIR = ARTIFACTS_DIR / "demo"
 def resolve_artifacts_root(mode: str = "default", artifacts_dir: Optional[Path] = None) -> Path:
     """
     Resolve the artifact directory dynamically (respecting explicit argument,
-    `ML_ARTIFACTS_DIR`, `PERSISTENT_DATA_DIR`/`RENDER_DISK_PATH`, or local `ml/artifacts/`).
+    `ML_ARTIFACTS_DIR`, `<PERSISTENT_DATA_DIR>/ml/artifacts`, or local `ml/artifacts/`).
     """
     if artifacts_dir is not None:
         base = Path(artifacts_dir)
     else:
-        base = _env_or_persistent("ML_ARTIFACTS_DIR", "ml_artifacts", PROJECT_ROOT / "ml" / "artifacts")
+        base = _env_or_persistent("ML_ARTIFACTS_DIR", "ml/artifacts", PROJECT_ROOT / "ml" / "artifacts")
     if mode in ("real", "demo") and (base / mode).exists():
         return base / mode
     return base

@@ -101,7 +101,7 @@ def restore_artifacts(archive_path: Path, dest_dir: Path, verify_load: bool = Tr
 def main():
     default_dest = (
         os.environ.get("ML_ARTIFACTS_DIR")
-        or (str(Path(os.environ["PERSISTENT_DATA_DIR"]) / "ml_artifacts") if os.environ.get("PERSISTENT_DATA_DIR") else "")
+        or (str(Path(os.environ["PERSISTENT_DATA_DIR"]) / "ml" / "artifacts") if os.environ.get("PERSISTENT_DATA_DIR") else "")
         or str(PROJECT_ROOT / "ml" / "artifacts")
     )
     parser = argparse.ArgumentParser(description="Restore and verify trained ML artifacts on Render persistent disk.")

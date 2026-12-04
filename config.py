@@ -39,31 +39,37 @@ def _env_flag(name, default="0"):
     return os.environ.get(name, default).strip().lower() in ("1", "true", "yes", "on")
 
 
-def _normalize_database_url(raw_url):
-    """
-    Normalize Render/Heroku PostgreSQL URLs for SQLAlchemy 2.x.
-    - Converts legacy `postgres://` to `postgresql://` (or `postgresql+psycopg://`
-      when psycopg v3 is installed).
-    - Leaves SQLite and already-qualified driver URLs untouched.
-    """
-    url = (raw_url or "").strip()
-    if not url:
-        return "sqlite:///" + str(BASE_DIR / "database.db")
-    if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
-    if url.startswith("postgresql://"):
-        try:
-            import psycopg  # noqa: F401
-            url = "postgresql+psycopg://" + url[len("postgresql://"):]
-        except ImportError:
-            pass
-    return url
-
-
 def _persistent_root():
-    """Return configured persistent disk mount path (e.g. /var/data on Render), or None locally."""
+    """Return configured Render Persistent Disk mount path (e.g. /var/data), or None locally."""
     raw = (os.environ.get("PERSISTENT_DATA_DIR") or os.environ.get("RENDER_DISK_PATH") or "").strip()
     return Path(raw) if raw else None
+
+
+def _sqlite_uri_from_path(db_path):
+    """Build a valid SQLAlchemy SQLite URI for both Linux (/var/data/database.db) and Windows paths."""
+    posix = Path(db_path).as_posix()
+    # Absolute POSIX path starts with '/', producing sqlite:////var/data/database.db
+    return f"sqlite:///{posix}"
+
+
+def _resolve_sqlite_database_url():
+    """
+    Resolve the SQLite database URI with strict priority:
+      1. Explicit DATABASE_URL (if provided)
+      2. Explicit SQLITE_DB_PATH (e.g. /var/data/database.db)
+      3. <PERSISTENT_DATA_DIR>/database.db when persistent disk is mounted
+      4. Local project database.db for local development
+    """
+    raw_url = (os.environ.get("DATABASE_URL") or "").strip()
+    if raw_url:
+        return raw_url
+    explicit_db = (os.environ.get("SQLITE_DB_PATH") or "").strip()
+    if explicit_db:
+        return _sqlite_uri_from_path(explicit_db)
+    proot = _persistent_root()
+    if proot is not None:
+        return _sqlite_uri_from_path(proot / "database.db")
+    return _sqlite_uri_from_path(BASE_DIR / "database.db")
 
 
 def _storage_path(env_key, persistent_subpath, local_path):
@@ -78,14 +84,10 @@ def _storage_path(env_key, persistent_subpath, local_path):
 
 
 def _engine_options_for(uri):
-    """Add connection-health options for PostgreSQL (Render managed DB proxy safety)."""
-    if str(uri).startswith("postgresql"):
-        return {
-            "pool_pre_ping": True,
-            "pool_recycle": 280,
-            "pool_size": int(os.environ.get("DB_POOL_SIZE", "5")),
-            "max_overflow": int(os.environ.get("DB_MAX_OVERFLOW", "5")),
-        }
+    """Configure SQLite timeout & thread safety for Gunicorn gthread + background solver."""
+    u = str(uri)
+    if u.startswith("sqlite:///") and ":memory:" not in u:
+        return {"connect_args": {"timeout": 20, "check_same_thread": False}}
     return {}
 
 
@@ -107,8 +109,8 @@ class Config:
 
     SECRET_KEY = _load_secret_key()
 
-    # Database: PostgreSQL via DATABASE_URL in production, or local SQLite file in development.
-    SQLALCHEMY_DATABASE_URI = _normalize_database_url(os.environ.get("DATABASE_URL"))
+    # Database: SQLite on Render Persistent Disk (/var/data/database.db) or local database.db.
+    SQLALCHEMY_DATABASE_URI = _resolve_sqlite_database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = _engine_options_for(SQLALCHEMY_DATABASE_URI)
 
@@ -121,7 +123,7 @@ class Config:
     # CSRF tokens stay valid as long as the session does
     WTF_CSRF_TIME_LIMIT = None
 
-    # File handling & persistent storage (uses PERSISTENT_DATA_DIR / RENDER_DISK_PATH when mounted)
+    # File handling & persistent storage (maps cleanly to /var/data on Render)
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024   # allow up to 25 MB for multi-file ML dataset batches
     ML_MAX_FILE_BYTES = 15 * 1024 * 1024    # per uploaded dataset file limit (15 MB)
     ML_MAX_BATCH_FILES = 10                 # max files in one ML Data Center upload batch
@@ -129,10 +131,11 @@ class Config:
     ML_MAX_COLS = 150                       # max columns per uploaded file
     PERSISTENT_DATA_DIR = str(_persistent_root()) if _persistent_root() else None
     UPLOAD_FOLDER = _storage_path("UPLOAD_FOLDER", "uploads", BASE_DIR / "uploads")
-    EXPORT_FOLDER = _storage_path("EXPORT_FOLDER", "exports", BASE_DIR / "exports")
-    ML_ARTIFACTS_DIR = _storage_path("ML_ARTIFACTS_DIR", "ml_artifacts", BASE_DIR / "ml" / "artifacts")
-    ML_PRIVATE_UPLOADS_DIR = _storage_path("ML_PRIVATE_UPLOADS_DIR", "ml_uploads", BASE_DIR / "instance" / "ml_uploads")
-    ML_MANIFESTS_DIR = _storage_path("ML_MANIFESTS_DIR", "uploads_manifest", BASE_DIR / "datasets" / "uploads_manifest")
+    REPORTS_DIR = _storage_path("REPORTS_DIR", "reports", BASE_DIR / "exports")
+    EXPORT_FOLDER = _storage_path("EXPORT_FOLDER", "reports", BASE_DIR / "exports")
+    ML_ARTIFACTS_DIR = _storage_path("ML_ARTIFACTS_DIR", Path("ml") / "artifacts", BASE_DIR / "ml" / "artifacts")
+    ML_PRIVATE_UPLOADS_DIR = _storage_path("ML_PRIVATE_UPLOADS_DIR", Path("uploads") / "ml_datasets", BASE_DIR / "instance" / "ml_uploads")
+    ML_MANIFESTS_DIR = _storage_path("ML_MANIFESTS_DIR", Path("uploads") / "manifests", BASE_DIR / "datasets" / "uploads_manifest")
 
     # Official timetable generation ML provenance guard:
     # Blocks SYNTHETIC_DATA and PUBLIC_OULAD models from official scheduling;
@@ -198,7 +201,9 @@ class TestConfig(Config):
     ALLOW_REGISTRATION = False
     SOLVER_SYNC = True         # tests run the solver inline, without a background thread
     TRUST_PROXY_HEADERS = False
+    PERSISTENT_DATA_DIR = None
     UPLOAD_FOLDER = str(BASE_DIR / "uploads")
+    REPORTS_DIR = str(BASE_DIR / "exports")
     EXPORT_FOLDER = str(BASE_DIR / "exports")
     ML_ARTIFACTS_DIR = None
     ML_PRIVATE_UPLOADS_DIR = None

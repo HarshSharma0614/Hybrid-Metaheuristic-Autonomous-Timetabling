@@ -31,10 +31,13 @@ MAX_SEMESTER = 10
 
 @event.listens_for(Engine, "connect")
 def _turn_on_sqlite_foreign_keys(dbapi_connection, _record):
-    """SQLite ignores foreign keys unless you switch them on for every connection."""
+    """Enable SQLite foreign keys, WAL concurrency, and busy timeout on every connection."""
     if isinstance(dbapi_connection, sqlite3.Connection):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=15000")
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.close()
 
 
