@@ -5,10 +5,10 @@ services:
     plan: starter
     region: singapore
     branch: main
+    autoDeployTrigger: commit
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app
     healthCheckPath: /health
-    autoDeploy: true
     disk:
       name: timetabler-data
       mountPath: /var/data
@@ -21,7 +21,7 @@ services:
       - key: FLASK_DEBUG
         value: "0"
       - key: SECRET_KEY
-        generateValue: true
+        sync: false
       - key: PERSISTENT_DATA_DIR
         value: /var/data
       - key: RENDER_DISK_PATH

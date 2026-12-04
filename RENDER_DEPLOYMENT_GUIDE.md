@@ -25,11 +25,16 @@ SQLite automatically enables `PRAGMA foreign_keys=ON`, `PRAGMA journal_mode=WAL`
 ## 2. Exact Render Dashboard Configuration
 
 ### Option A — One-Click Blueprint (`render.yaml`, Recommended)
-1. Ensure your GitHub repository (`HarshSharma0614/Hybrid-Metaheuristic-Autonomous-Timetabling`) is **Private**.
-2. Open [https://dashboard.render.com](https://dashboard.render.com) → **New + → Blueprint**.
-3. Connect GitHub and select `HarshSharma0614/Hybrid-Metaheuristic-Autonomous-Timetabling` (branch: `main`).
-4. Render reads `render.yaml` and automatically configures the Web Service, 2 GB Persistent Disk at `/var/data`, `/health` check, and environment variables.
-5. Enter `GEMINI_API_KEY` when prompted (optional, for the AI Assistant) and click **Apply**.
+1. Ensure your GitHub repository (`HarshSharma0614/Hybrid-Metaheuristic-Autonomous-Timetabling`) is **Private** and up to date on branch `main`.
+2. Generate a strong 64-character `SECRET_KEY` locally (never commit it):
+   ```powershell
+   .\venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"
+   ```
+3. Open [https://dashboard.render.com](https://dashboard.render.com) → **New + → Blueprint**.
+4. Connect GitHub and select `HarshSharma0614/Hybrid-Metaheuristic-Autonomous-Timetabling` (branch: `main`).
+5. Render reads `render.yaml` and automatically configures the Web Service, 2 GB Persistent Disk at `/var/data`, `/health` check, and all non-secret environment variables.
+6. Because `SECRET_KEY` and `GEMINI_API_KEY` use `sync: false`, Render will prompt you for their values before creating the service — paste your generated `SECRET_KEY` (required) and your `GEMINI_API_KEY` (optional, for the AI Assistant).
+7. Click **Apply** and wait for the build and `/health` check to turn **Live**.
 
 ### Option B — Manual Render Web Service Setup
 - **Service Type:** Web Service
@@ -47,7 +52,7 @@ SQLite automatically enables `PRAGMA foreign_keys=ON`, `PRAGMA journal_mode=WAL`
 | `PYTHON_VERSION` | `3.13.7` |
 | `APP_ENV` | `production` |
 | `FLASK_DEBUG` | `0` |
-| `SECRET_KEY` | Click **Generate** in Render (64-char random secret; never commit to Git) |
+| `SECRET_KEY` | `sync: false` — generate locally (`python -c "import secrets; print(secrets.token_hex(32))"`) and paste into Render Dashboard (never commit to Git) |
 | `PERSISTENT_DATA_DIR` | `/var/data` |
 | `RENDER_DISK_PATH` | `/var/data` |
 | `SQLITE_DB_PATH` | `/var/data/database.db` |
