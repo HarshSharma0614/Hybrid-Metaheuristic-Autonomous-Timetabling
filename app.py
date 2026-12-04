@@ -5,25 +5,46 @@ Run it with:   python app.py
 Then open:     http://127.0.0.1:5000
 """
 import os
+import sys
 
 from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import Config
+from config import Config, resolve_config_class
 from extensions import csrf, db, login_manager
 from models.migrate import upgrade_schema
 from solver.runner import fail_interrupted_runs
 
 
-def create_app(config_object=Config):
+def create_app(config_object=None):
     """Application factory: builds a fresh, fully configured app."""
     app = Flask(__name__)
-    app.config.from_object(config_object)
+    cfg = config_object if config_object is not None else resolve_config_class()
+    app.config.from_object(cfg)
 
-    # Make sure the folders we write to exist.
-    for folder in (app.config["UPLOAD_FOLDER"], app.config["EXPORT_FOLDER"]):
-        os.makedirs(folder, exist_ok=True)
+    if app.config.get("TRUST_PROXY_HEADERS"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
+    if not app.config.get("TESTING") and not (os.environ.get("SECRET_KEY") or "").strip():
+        if os.environ.get("RENDER") or (os.environ.get("APP_ENV") or "").lower() == "production":
+            app.logger.critical(
+                "SECRET_KEY environment variable is not set in production! "
+                "Set a strong SECRET_KEY in Render Environment settings."
+            )
+
+    # Make sure all writable runtime folders exist (local or mounted persistent disk).
+    for folder_key in (
+        "UPLOAD_FOLDER",
+        "EXPORT_FOLDER",
+        "ML_ARTIFACTS_DIR",
+        "ML_PRIVATE_UPLOADS_DIR",
+        "ML_MANIFESTS_DIR",
+    ):
+        folder = app.config.get(folder_key)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
 
     # Connect the extensions to this app.
     db.init_app(app)
@@ -170,7 +191,13 @@ def register_error_handlers(app):
                           "The error was not your fault. Try again, and check the terminal for details.")
 
 
+# WSGI entry point for `gunicorn app:app` (skipped during pytest collection so tests stay isolated)
+if "pytest" not in sys.modules and not os.environ.get("PYTEST_CURRENT_TEST"):
+    app = create_app()
+
+
 if __name__ == "__main__":
-    flask_app = create_app()
-    # 127.0.0.1 = only your own computer can open the site.
-    flask_app.run(host="127.0.0.1", port=5000, debug=flask_app.config["DEBUG"])
+    port = int(os.environ.get("PORT", "5000"))
+    host = os.environ.get("HOST", "127.0.0.1")
+    flask_app = globals().get("app") or create_app()
+    flask_app.run(host=host, port=port, debug=flask_app.config["DEBUG"])

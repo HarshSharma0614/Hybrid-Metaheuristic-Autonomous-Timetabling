@@ -39,6 +39,56 @@ def _env_flag(name, default="0"):
     return os.environ.get(name, default).strip().lower() in ("1", "true", "yes", "on")
 
 
+def _normalize_database_url(raw_url):
+    """
+    Normalize Render/Heroku PostgreSQL URLs for SQLAlchemy 2.x.
+    - Converts legacy `postgres://` to `postgresql://` (or `postgresql+psycopg://`
+      when psycopg v3 is installed).
+    - Leaves SQLite and already-qualified driver URLs untouched.
+    """
+    url = (raw_url or "").strip()
+    if not url:
+        return "sqlite:///" + str(BASE_DIR / "database.db")
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        try:
+            import psycopg  # noqa: F401
+            url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        except ImportError:
+            pass
+    return url
+
+
+def _persistent_root():
+    """Return configured persistent disk mount path (e.g. /var/data on Render), or None locally."""
+    raw = (os.environ.get("PERSISTENT_DATA_DIR") or os.environ.get("RENDER_DISK_PATH") or "").strip()
+    return Path(raw) if raw else None
+
+
+def _storage_path(env_key, persistent_subpath, local_path):
+    """Resolve a writable runtime directory: explicit env var > persistent disk > local project dir."""
+    explicit = (os.environ.get(env_key) or "").strip()
+    if explicit:
+        return str(Path(explicit))
+    proot = _persistent_root()
+    if proot is not None:
+        return str(proot / persistent_subpath)
+    return str(local_path)
+
+
+def _engine_options_for(uri):
+    """Add connection-health options for PostgreSQL (Render managed DB proxy safety)."""
+    if str(uri).startswith("postgresql"):
+        return {
+            "pool_pre_ping": True,
+            "pool_recycle": 280,
+            "pool_size": int(os.environ.get("DB_POOL_SIZE", "5")),
+            "max_overflow": int(os.environ.get("DB_MAX_OVERFLOW", "5")),
+        }
+    return {}
+
+
 def _load_secret_key():
     """
     Read SECRET_KEY from the environment (recommended for all deployments).
@@ -57,11 +107,10 @@ class Config:
 
     SECRET_KEY = _load_secret_key()
 
-    # Database: a single SQLite file in the project folder.
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or (
-        "sqlite:///" + str(BASE_DIR / "database.db")
-    )
+    # Database: PostgreSQL via DATABASE_URL in production, or local SQLite file in development.
+    SQLALCHEMY_DATABASE_URI = _normalize_database_url(os.environ.get("DATABASE_URL"))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = _engine_options_for(SQLALCHEMY_DATABASE_URI)
 
     # Session / cookie security
     SESSION_COOKIE_HTTPONLY = True          # JavaScript cannot read the cookie
@@ -72,14 +121,26 @@ class Config:
     # CSRF tokens stay valid as long as the session does
     WTF_CSRF_TIME_LIMIT = None
 
-    # File handling
+    # File handling & persistent storage (uses PERSISTENT_DATA_DIR / RENDER_DISK_PATH when mounted)
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024   # allow up to 25 MB for multi-file ML dataset batches
     ML_MAX_FILE_BYTES = 15 * 1024 * 1024    # per uploaded dataset file limit (15 MB)
     ML_MAX_BATCH_FILES = 10                 # max files in one ML Data Center upload batch
     ML_MAX_ROWS = 250_000                   # max rows per uploaded institutional file
     ML_MAX_COLS = 150                       # max columns per uploaded file
-    UPLOAD_FOLDER = str(BASE_DIR / "uploads")
-    EXPORT_FOLDER = str(BASE_DIR / "exports")
+    PERSISTENT_DATA_DIR = str(_persistent_root()) if _persistent_root() else None
+    UPLOAD_FOLDER = _storage_path("UPLOAD_FOLDER", "uploads", BASE_DIR / "uploads")
+    EXPORT_FOLDER = _storage_path("EXPORT_FOLDER", "exports", BASE_DIR / "exports")
+    ML_ARTIFACTS_DIR = _storage_path("ML_ARTIFACTS_DIR", "ml_artifacts", BASE_DIR / "ml" / "artifacts")
+    ML_PRIVATE_UPLOADS_DIR = _storage_path("ML_PRIVATE_UPLOADS_DIR", "ml_uploads", BASE_DIR / "instance" / "ml_uploads")
+    ML_MANIFESTS_DIR = _storage_path("ML_MANIFESTS_DIR", "uploads_manifest", BASE_DIR / "datasets" / "uploads_manifest")
+
+    # Official timetable generation ML provenance guard:
+    # Blocks SYNTHETIC_DATA and PUBLIC_OULAD models from official scheduling;
+    # only INSTITUTIONAL_REAL models may influence official production timetables.
+    OFFICIAL_ML_REQUIRE_INSTITUTIONAL_REAL = _env_flag("OFFICIAL_ML_REQUIRE_INSTITUTIONAL_REAL", "1")
+
+    # Reverse-proxy awareness (Render terminates TLS in front of Gunicorn)
+    TRUST_PROXY_HEADERS = _env_flag("TRUST_PROXY_HEADERS", "1" if os.environ.get("RENDER") else "0")
 
     # Feature switches (all controlled by environment variables)
     ALLOW_REGISTRATION = _env_flag("ALLOW_REGISTRATION", "0")
@@ -108,12 +169,22 @@ class Config:
 
 
 class ProductionConfig(Config):
-    """Hardened settings for production WSGI deployment behind HTTPS."""
+    """Hardened settings for production WSGI deployment behind HTTPS (e.g. Render)."""
 
     DEBUG = False
     TESTING = False
     SESSION_COOKIE_SECURE = _env_flag("SESSION_COOKIE_SECURE", "1")
     PREFERRED_URL_SCHEME = "https"
+    TRUST_PROXY_HEADERS = _env_flag("TRUST_PROXY_HEADERS", "1")
+    OFFICIAL_ML_REQUIRE_INSTITUTIONAL_REAL = True
+
+
+def resolve_config_class():
+    """Select ProductionConfig automatically on Render or when APP_ENV/FLASK_ENV=production."""
+    env = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
+    if env == "production" or _env_flag("RENDER", "0"):
+        return ProductionConfig
+    return Config
 
 
 class TestConfig(Config):
@@ -122,6 +193,13 @@ class TestConfig(Config):
     TESTING = True
     DEBUG = False
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    SQLALCHEMY_ENGINE_OPTIONS = {}
     WTF_CSRF_ENABLED = False
     ALLOW_REGISTRATION = False
     SOLVER_SYNC = True         # tests run the solver inline, without a background thread
+    TRUST_PROXY_HEADERS = False
+    UPLOAD_FOLDER = str(BASE_DIR / "uploads")
+    EXPORT_FOLDER = str(BASE_DIR / "exports")
+    ML_ARTIFACTS_DIR = None
+    ML_PRIVATE_UPLOADS_DIR = None
+    ML_MANIFESTS_DIR = None

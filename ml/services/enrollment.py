@@ -168,6 +168,7 @@ def preview_enrollment_forecasts(
     synthetic_dir: Optional[Path] = None,
     mode: str = "default",
     allow_demo: bool = True,
+    require_institutional_real: bool = False,
 ) -> Dict:
     """
     Compute planning headcount forecasts for every Requirement in `problem`.
@@ -247,6 +248,7 @@ def preview_enrollment_forecasts(
             synthetic_dir=synthetic_dir,
             mode=eff_mode,
             allow_demo=allow_demo,
+            require_institutional_real=require_institutional_real,
             check_staleness=True,
         )
 

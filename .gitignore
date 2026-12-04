@@ -23,5 +23,6 @@ ml/artifacts/*
 *.joblib
 *.pkl
 *.zip
+*.tar.gz
 Updates Needed/
 

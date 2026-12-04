@@ -10,6 +10,7 @@ Maintains three strictly separated provenance groups:
   3. `institutional_real` — Genuine university uploads / verified DB records
 """
 from dataclasses import dataclass
+import os
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
@@ -24,6 +25,21 @@ def _resolve_dataset_root() -> Path:
     return PROJECT_ROOT / "datasets"
 
 
+def _persistent_data_root() -> Optional[Path]:
+    raw = (os.environ.get("PERSISTENT_DATA_DIR") or os.environ.get("RENDER_DISK_PATH") or "").strip()
+    return Path(raw) if raw else None
+
+
+def _env_or_persistent(env_key: str, persistent_subpath: str, local_default: Path) -> Path:
+    explicit = (os.environ.get(env_key) or "").strip()
+    if explicit:
+        return Path(explicit)
+    proot = _persistent_data_root()
+    if proot is not None:
+        return proot / persistent_subpath
+    return local_default
+
+
 DATASET_ROOT = _resolve_dataset_root()
 RAW_DIR = DATASET_ROOT / "raw"
 OULAD_DIR = RAW_DIR / "oulad"
@@ -31,34 +47,31 @@ UCI_DIR = RAW_DIR / "uci_student_performance"
 AISHE_DIR = RAW_DIR / "aishe"
 INSTITUTIONAL_DIR = RAW_DIR / "institutional"
 SYNTHETIC_DIR = DATASET_ROOT / "synthetic"
-PROCESSED_DIR = DATASET_ROOT / "processed"
+PROCESSED_DIR = _env_or_persistent("ML_PROCESSED_DIR", "processed", DATASET_ROOT / "processed")
 TEMPLATES_DIR = DATASET_ROOT / "templates"
-MANIFESTS_DIR = DATASET_ROOT / "uploads_manifest"
+MANIFESTS_DIR = _env_or_persistent("ML_MANIFESTS_DIR", "uploads_manifest", DATASET_ROOT / "uploads_manifest")
 
 INSTANCE_DIR = PROJECT_ROOT / "instance"
-PRIVATE_UPLOADS_DIR = INSTANCE_DIR / "ml_uploads"
+PRIVATE_UPLOADS_DIR = _env_or_persistent("ML_PRIVATE_UPLOADS_DIR", "ml_uploads", INSTANCE_DIR / "ml_uploads")
 
 # Separate artifact roots so real/production and demo/synthetic models NEVER mix
-ARTIFACTS_DIR = PROJECT_ROOT / "ml" / "artifacts"
+ARTIFACTS_DIR = _env_or_persistent("ML_ARTIFACTS_DIR", "ml_artifacts", PROJECT_ROOT / "ml" / "artifacts")
 ARTIFACTS_REAL_DIR = ARTIFACTS_DIR / "real"
 ARTIFACTS_DEMO_DIR = ARTIFACTS_DIR / "demo"
 
 
 def resolve_artifacts_root(mode: str = "default", artifacts_dir: Optional[Path] = None) -> Path:
     """
-    Resolve the artifact directory.
-    Default unified root is `ml/artifacts/` (`ml/artifacts/<model_key>/`) so all 4
-    trained models (PUBLIC_OULAD, SYNTHETIC_DATA, or INSTITUTIONAL_REAL) integrate
-    directly with the CLI and web workflows while carrying explicit source provenance.
+    Resolve the artifact directory dynamically (respecting explicit argument,
+    `ML_ARTIFACTS_DIR`, `PERSISTENT_DATA_DIR`/`RENDER_DISK_PATH`, or local `ml/artifacts/`).
     """
     if artifacts_dir is not None:
         base = Path(artifacts_dir)
-        if mode in ("real", "demo") and (base / mode).exists():
-            return base / mode
-        return base
-    if mode in ("real", "demo") and (ARTIFACTS_DIR / mode).exists():
-        return ARTIFACTS_DIR / mode
-    return ARTIFACTS_DIR
+    else:
+        base = _env_or_persistent("ML_ARTIFACTS_DIR", "ml_artifacts", PROJECT_ROOT / "ml" / "artifacts")
+    if mode in ("real", "demo") and (base / mode).exists():
+        return base / mode
+    return base
 
 
 RANDOM_SEED = 42

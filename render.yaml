@@ -1,0 +1,67 @@
+services:
+  - type: web
+    name: university-timetabler
+    runtime: python
+    plan: starter
+    region: singapore
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: timetabler-data
+      mountPath: /var/data
+      sizeGB: 2
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: APP_ENV
+        value: production
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: university-timetabler-db
+          property: connectionString
+      - key: PERSISTENT_DATA_DIR
+        value: /var/data
+      - key: RENDER_DISK_PATH
+        value: /var/data
+      - key: ML_ARTIFACTS_DIR
+        value: /var/data/ml_artifacts
+      - key: ML_PRIVATE_UPLOADS_DIR
+        value: /var/data/ml_uploads
+      - key: ML_MANIFESTS_DIR
+        value: /var/data/uploads_manifest
+      - key: UPLOAD_FOLDER
+        value: /var/data/uploads
+      - key: EXPORT_FOLDER
+        value: /var/data/exports
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: TRUST_PROXY_HEADERS
+        value: "1"
+      - key: OFFICIAL_ML_REQUIRE_INSTITUTIONAL_REAL
+        value: "1"
+      - key: ALLOW_REGISTRATION
+        value: "0"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: GUNICORN_THREADS
+        value: "4"
+      - key: GUNICORN_TIMEOUT
+        value: "180"
+      - key: GEMINI_API_KEY
+        sync: false
+
+databases:
+  - name: university-timetabler-db
+    plan: basic-256mb
+    region: singapore
+    databaseName: university_timetabler
+    user: timetabler_user

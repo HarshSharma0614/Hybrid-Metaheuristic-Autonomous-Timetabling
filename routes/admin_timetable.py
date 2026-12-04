@@ -47,15 +47,23 @@ def _safe_float_flag(flags, key, default=10.0, minimum=0.0, maximum=50.0):
     return max(minimum, min(maximum, val))
 
 
-def _safe_artifact_status(model_key):
+def _safe_artifact_status(model_key, require_institutional_real=True, artifacts_dir=None):
     """Load artifact readiness status for the Generate page without ever raising a 500."""
     try:
-        est, meta, err = load_trained_artifact(model_key)
+        est, meta, err = load_trained_artifact(
+            model_key,
+            artifacts_dir=artifacts_dir,
+            allow_demo=not require_institutional_real,
+            require_institutional_real=require_institutional_real,
+        )
         meta = meta or {}
         return {
             "ok": est is not None,
             "model_version": meta.get("model_version"),
             "data_provenance": meta.get("data_provenance"),
+            "blocked_by_provenance": bool(meta.get("blocked_by_provenance")) or (
+                bool(err) and "PROVENANCE_BLOCKED" in str(err)
+            ),
             "is_stale": bool(meta.get("is_stale")) or (bool(err) and "RETRAINING_REQUIRED" in str(err)),
             "reason": err,
         }
@@ -65,6 +73,7 @@ def _safe_artifact_status(model_key):
             "ok": False,
             "model_version": None,
             "data_provenance": None,
+            "blocked_by_provenance": False,
             "is_stale": False,
             "reason": f"Artifact check failed safely ({type(exc).__name__}); using deterministic fallback.",
         }
@@ -77,11 +86,17 @@ def generate():
     blocked = has_errors(issues)
     running = active_run()
     max_limit = current_app.config["SOLVER_MAX_TIME_LIMIT"]
+    require_real = bool(current_app.config.get("OFFICIAL_ML_REQUIRE_INSTITUTIONAL_REAL", True))
+    artifacts_dir = current_app.config.get("ML_ARTIFACTS_DIR")
 
     ml_flags = get_ml_flags()
     default_buf = _safe_float_flag(ml_flags, "ml_enrollment_buffer_pct", default=10.0)
-    enr_artifact = _safe_artifact_status("enrollment")
-    tp_artifact = _safe_artifact_status("teacher-preference")
+    enr_artifact = _safe_artifact_status(
+        "enrollment", require_institutional_real=require_real, artifacts_dir=artifacts_dir
+    )
+    tp_artifact = _safe_artifact_status(
+        "teacher-preference", require_institutional_real=require_real, artifacts_dir=artifacts_dir
+    )
 
     settings = {
         "time_limit": current_app.config["SOLVER_DEFAULT_TIME_LIMIT"],
@@ -147,6 +162,9 @@ def generate():
                 "use_ml_teacher_pref": use_ml_tp,
                 "enrollment_buffer_pct": buf_val,
                 "enrollment_overrides": enrollment_overrides,
+                "artifacts_dir": artifacts_dir,
+                "allow_demo": not require_real,
+                "require_institutional_real": require_real,
             }
             gen_id = create_generation()
             start_generation(current_app._get_current_object(), gen_id, time_limit, seed,
@@ -159,6 +177,9 @@ def generate():
             enabled=bool(settings["use_ml_enrollment"] and enr_artifact["ok"]),
             buffer_pct=_safe_float_flag(settings, "enrollment_buffer_pct", default=default_buf),
             overrides=enrollment_overrides,
+            artifacts_dir=artifacts_dir,
+            allow_demo=not require_real,
+            require_institutional_real=require_real,
         )
     except Exception as exc:
         current_app.logger.exception("Failed building enrolment preview on /admin/generate")

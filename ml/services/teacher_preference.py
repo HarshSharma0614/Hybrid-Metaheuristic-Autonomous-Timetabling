@@ -107,6 +107,7 @@ def score_teacher_slots(
     db_feedback_df=None,
     mode: str = "default",
     allow_demo: bool = True,
+    require_institutional_real: bool = False,
 ) -> Dict:
     """
     Compute soft preference penalty map `{(teacher_id, slot_id): penalty_float}`
@@ -140,6 +141,7 @@ def score_teacher_slots(
         db_feedback_df=db_feedback_df,
         mode=eff_mode,
         allow_demo=allow_demo,
+        require_institutional_real=require_institutional_real,
         check_staleness=True,
     )
     if estimator is None or meta is None:

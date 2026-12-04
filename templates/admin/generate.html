@@ -82,6 +82,10 @@
             {% if ml_enr_artifact.ok %}
               <span class="pill pill-ok">Model ready ({{ ml_enr_artifact.model_version }})</span>
               Never drops below confirmed registrations.
+            {% elif ml_enr_artifact.blocked_by_provenance %}
+              <span class="pill pill-warn">Demo/External model blocked for official runs</span> —
+              {{ ml_enr_artifact.reason }}
+              <a href="{{ url_for('admin.ml_demo_preview') }}">Open isolated ML Demo Preview</a>
             {% elif ml_enr_artifact.is_stale %}
               <span class="pill pill-warn">Retraining required</span> — {{ ml_enr_artifact.reason }}
             {% else %}
@@ -110,6 +114,10 @@
           {% if ml_tp_artifact.ok %}
             <span class="pill pill-ok">Model ready ({{ ml_tp_artifact.model_version }})</span>
             Only influences Simulated Annealing soft score; never overrides hard availability or workload caps.
+          {% elif ml_tp_artifact.blocked_by_provenance %}
+            <span class="pill pill-warn">Demo/External model blocked for official runs</span> —
+            {{ ml_tp_artifact.reason }}
+            <a href="{{ url_for('admin.ml_demo_preview') }}">Open isolated ML Demo Preview</a>
           {% elif ml_tp_artifact.is_stale %}
             <span class="pill pill-warn">Retraining required</span> — {{ ml_tp_artifact.reason }}
           {% else %}

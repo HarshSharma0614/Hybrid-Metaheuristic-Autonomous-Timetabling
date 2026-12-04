@@ -143,6 +143,7 @@ def apply_ml_planning(problem, ml_options=None):
     synthetic_dir = opts.get("synthetic_dir")
     ml_mode = str(opts.get("mode", "default")).strip().lower()
     allow_demo = bool(opts.get("allow_demo", True))
+    require_real = bool(opts.get("require_institutional_real", not allow_demo))
 
     audit = {
         "mode": ml_mode,
@@ -180,6 +181,7 @@ def apply_ml_planning(problem, ml_options=None):
             synthetic_dir=synthetic_dir,
             mode=ml_mode,
             allow_demo=allow_demo,
+            require_institutional_real=require_real,
         )
         problem.ml_planned_students = dict(res["planned_map"])
         updated_reqs = []
@@ -225,6 +227,7 @@ def apply_ml_planning(problem, ml_options=None):
             synthetic_dir=synthetic_dir,
             mode=ml_mode,
             allow_demo=allow_demo,
+            require_institutional_real=require_real,
         )
         problem.ml_teacher_slot_penalties = dict(tp_res["penalties"])
         audit["teacher_preference"] = {
