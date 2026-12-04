@@ -1,0 +1,73 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import status_pill %}
+{% block title %}Cancel / postpone - {{ app_name }}{% endblock %}
+{% block page_title %}Cancel, postpone or get cover{% endblock %}
+{% block content %}
+<div class="u-two">
+  <section class="card glass">
+    <h3>New request</h3>
+    <p class="muted">Your weekly timetable is never changed - an approved request only affects the one date you pick.</p>
+    {% if errors._form %}<div class="form-alert" role="alert"><i data-lucide="alert-circle"></i><span>{{ errors._form }}</span></div>{% endif %}
+    <form method="post" novalidate data-change-form data-rooms-url="{{ url_for('teacher.api_free_rooms') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="class">Class</label>
+        <select id="class" name="class" required>
+          <option value="">Choose one of your upcoming classes...</option>
+          {% for s in sessions %}{% set v = s.entry_id ~ '|' ~ s.date.isoformat() %}
+            <option value="{{ v }}" {{ 'selected' if values['class'] == v }}>{{ s.date.strftime('%a %d %b') }} {{ s.time_label }} - {{ s.course_code }} {{ s.course_name }} ({{ s.section_label }}){{ ' - request pending' if s.pending_kind }}</option>
+          {% endfor %}
+        </select>{% if errors['class'] %}<div class="error-text">{{ errors['class'] }}</div>{% endif %}</div>
+      <fieldset class="field"><legend>What do you need?</legend>
+        <div class="segmented seg-3">
+          <label><input type="radio" name="kind" value="cancel" {{ 'checked' if values.kind == 'cancel' }}><span>Cancel</span></label>
+          <label><input type="radio" name="kind" value="postpone" {{ 'checked' if values.kind == 'postpone' }}><span>Postpone</span></label>
+          <label><input type="radio" name="kind" value="substitute" {{ 'checked' if values.kind == 'substitute' }}><span>Need substitute</span></label>
+        </div></fieldset>
+      <div class="field"><label for="reason">Reason</label><textarea id="reason" name="reason" rows="2" maxlength="500" required>{{ values.reason }}</textarea>
+        {% if errors.reason %}<div class="error-text">{{ errors.reason }}</div>{% endif %}</div>
+      <div data-kind-box="postpone" hidden>
+        <div class="field-row">
+          <div class="field"><label for="new_date">New date</label><input id="new_date" type="date" name="new_date" min="{{ today.isoformat() }}" value="{{ values.new_date }}">
+            {% if errors.new_date %}<div class="error-text">{{ errors.new_date }}</div>{% endif %}</div>
+          <div class="field"><label for="new_start">Start</label><input id="new_start" type="time" name="new_start" value="{{ values.new_start }}">
+            {% if errors.new_start %}<div class="error-text">{{ errors.new_start }}</div>{% endif %}</div>
+          <div class="field"><label for="new_end">End</label><input id="new_end" type="time" name="new_end" value="{{ values.new_end }}">
+            {% if errors.new_end %}<div class="error-text">{{ errors.new_end }}</div>{% endif %}</div>
+        </div>
+        <div class="field"><label for="new_room">New classroom</label>
+          <select id="new_room" name="new_room" data-all-rooms>
+            <option value="">Choose a classroom...</option>
+            {% for r in rooms %}<option value="{{ r.id }}" {{ 'selected' if values.new_room == r.id|string }}>{{ r.room_number }} - {{ r.building }}, floor {{ r.floor }} ({{ r.capacity }} seats)</option>{% endfor %}
+          </select>
+          <div class="hint" data-room-hint>Pick the date and times and the list narrows to rooms that are really free.</div>
+          {% if errors.new_room %}<div class="error-text">{{ errors.new_room }}</div>{% endif %}</div>
+      </div>
+      <div data-kind-box="substitute" hidden>
+        <div class="field"><label for="preferred">Suggest a substitute <span class="muted">(optional)</span></label>
+          <select id="preferred" name="preferred"><option value="">No preference</option>
+            {% for t in colleagues %}<option value="{{ t.id }}" {{ 'selected' if values.preferred == t.id|string }}>{{ t.name }} ({{ t.department.code }})</option>{% endfor %}</select>
+          <div class="hint">The administrator sees ranked suggestions and makes the final choice.</div></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Send request</button></div>
+    </form>
+  </section>
+  <section class="card glass table-card">
+    <h3>My requests</h3>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Class</th><th>Request</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for r in requests %}
+        <tr>
+          <td>{{ r.course.code }} {{ r.course.name }}<br><small class="muted">{{ r.section.label }} &middot; {{ r.class_date.strftime('%a %d %b') }} {{ '%02d:%02d' % (r.timeslot.start_time.hour, r.timeslot.start_time.minute) }}</small></td>
+          <td>{{ {'cancel': 'Cancel', 'postpone': 'Postpone', 'substitute': 'Substitute'}[r.kind] }}
+            {% if r.kind == 'postpone' %}<br><small class="muted">to {{ r.new_date.strftime('%a %d %b') }} {{ r.new_start.strftime('%H:%M') }}-{{ r.new_end.strftime('%H:%M') }}, {{ r.new_classroom.room_number if r.new_classroom else '?' }}</small>{% endif %}
+            <br><small>{{ r.reason }}</small>{% if r.admin_note %}<br><small class="muted">Admin: {{ r.admin_note }}</small>{% endif %}</td>
+          <td>{{ status_pill(r.status) }}</td>
+          <td>{% if r.status == 'pending' %}<form method="post" action="{{ url_for('teacher.change_withdraw', request_id=r.id) }}" data-confirm="Withdraw this request?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm">Withdraw</button></form>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="4" class="muted">No requests yet.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </section>
+</div>
+{% endblock %}

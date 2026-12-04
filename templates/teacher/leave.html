@@ -1,0 +1,55 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import status_pill %}
+{% block title %}Leave - {{ app_name }}{% endblock %}
+{% block page_title %}Leave management{% endblock %}
+{% block content %}
+<div class="u-stats">
+  <div class="u-stat"><i data-lucide="hourglass"></i><b>{{ counts.pending }}</b><span>Pending</span></div>
+  <div class="u-stat"><i data-lucide="check-circle-2"></i><b>{{ counts.approved }}</b><span>Approved</span></div>
+  <div class="u-stat"><i data-lucide="x-circle"></i><b>{{ counts.rejected }}</b><span>Rejected</span></div>
+</div>
+<div class="u-two">
+  <section class="card glass">
+    <h3>Apply for leave</h3>
+    {% if errors._form %}<div class="form-alert" role="alert"><i data-lucide="alert-circle"></i><span>{{ errors._form }}</span></div>{% endif %}
+    <form method="post" enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="leave_type">Leave type</label>
+        <select id="leave_type" name="leave_type">{% for t in leave_types %}<option {{ 'selected' if values.leave_type == t }}>{{ t }}</option>{% endfor %}</select>
+        {% if errors.leave_type %}<div class="error-text">{{ errors.leave_type }}</div>{% endif %}</div>
+      <div class="field-row">
+        <div class="field"><label for="start_date">From</label><input id="start_date" type="date" name="start_date" value="{{ values.start_date }}" required>
+          {% if errors.start_date %}<div class="error-text">{{ errors.start_date }}</div>{% endif %}</div>
+        <div class="field"><label for="end_date">To</label><input id="end_date" type="date" name="end_date" value="{{ values.end_date }}" required>
+          {% if errors.end_date %}<div class="error-text">{{ errors.end_date }}</div>{% endif %}</div>
+      </div>
+      <div class="field"><label for="reason">Reason</label><textarea id="reason" name="reason" rows="3" maxlength="1000" required>{{ values.reason }}</textarea>
+        {% if errors.reason %}<div class="error-text">{{ errors.reason }}</div>{% endif %}</div>
+      <div class="field"><label for="document">Supporting document <span class="muted">(optional - PDF, image or Word, max 5 MB)</span></label>
+        <input id="document" type="file" name="document" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx">
+        {% if errors.document %}<div class="error-text">{{ errors.document }}</div>{% endif %}</div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Submit application</button></div>
+    </form>
+  </section>
+  <section class="card glass table-card">
+    <h3>My applications</h3>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Type</th><th>Dates</th><th>Status</th><th>Details</th><th></th></tr></thead>
+      <tbody>
+      {% for l in leaves %}
+        <tr>
+          <td>{{ l.leave_type }}</td>
+          <td>{{ l.start_date.strftime('%d %b') }} - {{ l.end_date.strftime('%d %b %Y') }}<br><small class="muted">{{ l.days }} day(s)</small></td>
+          <td>{{ status_pill(l.status) }}</td>
+          <td><small>{{ l.reason }}</small>
+            {% if l.admin_note %}<br><small class="muted">Admin: {{ l.admin_note }}</small>{% endif %}
+            {% if l.status == 'approved' %}<br><small class="muted">{{ affected.get(l.id, 0) }} of your classes fall in this leave</small>{% endif %}
+            {% if l.document_filename %}<br><a href="{{ url_for('media.leave_document', leave_id=l.id) }}"><small>{{ l.document_original_name }}</small></a>{% endif %}</td>
+          <td>{% if l.status == 'pending' %}<form method="post" action="{{ url_for('teacher.leave_withdraw', leave_id=l.id) }}" data-confirm="Withdraw this application?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Withdraw</button></form>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="5" class="muted">You have not applied for leave yet.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Create account - {{ app_name }}{% endblock %}
+
+{% block body %}
+{% include "_navbar.html" %}
+<main class="auth-wrap">
+  <section class="auth-card glass" aria-labelledby="reg-title">
+    <h1 id="reg-title">Create a student account</h1>
+    <p class="muted">Your department and semester can be set after you sign in.</p>
+
+    <form method="post" action="{{ url_for('auth.register') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="field">
+        <label for="name">Full name</label>
+        <input id="name" name="name" value="{{ form.name }}" autocomplete="name" required
+               {{ 'class=has-error' if errors.name }}>
+        {% if errors.name %}<div class="error-text">{{ errors.name }}</div>{% endif %}
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ form.email }}" autocomplete="username" required
+               {{ 'class=has-error' if errors.email }}>
+        {% if errors.email %}<div class="error-text">{{ errors.email }}</div>{% endif %}
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required
+               {{ 'class=has-error' if errors.password }}>
+        {% if errors.password %}<div class="error-text">{{ errors.password }}</div>
+        {% else %}<div class="hint">At least 8 characters, with a letter and a number.</div>{% endif %}
+      </div>
+      <div class="field">
+        <label for="confirm">Confirm password</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" required
+               {{ 'class=has-error' if errors.confirm }}>
+        {% if errors.confirm %}<div class="error-text">{{ errors.confirm }}</div>{% endif %}
+      </div>
+
+      <button class="btn btn-primary btn-block" type="submit">Create account</button>
+    </form>
+    <p class="auth-foot">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+  </section>
+</main>
+{% endblock %}

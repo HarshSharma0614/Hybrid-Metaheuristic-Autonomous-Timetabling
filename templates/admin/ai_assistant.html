@@ -1,0 +1,37 @@
+{% extends "app_base.html" %}
+{% block title %}AI Assistant - {{ app_name }}{% endblock %}
+{% block page_title %}AI Assistant{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Ask questions about your current timetable. Every answer is built from your real
+  database - conflicts, idle time, room utilisation and generation history - never invented.</p>
+
+<section class="card glass ai-panel" aria-labelledby="ai-title">
+  <h3 id="ai-title" class="sr-only">AI Timetable Assistant</h3>
+
+  <div class="ai-suggestions" id="ai-suggestions">
+    {% for q in suggestions %}<button type="button" data-ai-suggest>{{ q }}</button>{% endfor %}
+  </div>
+
+  <div class="ai-thread" id="ai-thread" aria-live="polite">
+    <div class="ai-msg assistant">
+      <p style="margin:0">Hi, I'm the Timetable AI Assistant. Ask me about conflicts, teacher idle time, room
+        utilisation, or why a run failed - I'll answer from your actual data.</p>
+    </div>
+  </div>
+
+  <form id="ai-form" class="ai-form" autocomplete="off" data-ask-url="{{ url_for('admin.ai_assistant_ask') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field-row" style="align-items:flex-end">
+      <div class="field" style="flex:1">
+        <label for="ai-question" class="sr-only">Your question</label>
+        <input id="ai-question" name="question" type="text" maxlength="300"
+               placeholder="e.g. Which teacher has the highest idle time?">
+      </div>
+      <button class="btn btn-primary" type="submit"><i data-lucide="send"></i> Ask</button>
+    </div>
+  </form>
+</section>
+
+<script src="{{ url_for('static', filename='js/ai_assistant.js') }}" defer></script>
+{% endblock %}

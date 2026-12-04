@@ -1,0 +1,53 @@
+{# Weekly timetable. On wide screens a grid; on phones a day-by-day list. #}
+{% macro card(c, show_section=true, editable=false) %}
+  <div class="tt-card dept-{{ c.color }} {{ 'is-conflict' if c.conflict }} {{ 'tt-draggable' if editable }}"
+       title="{{ c.tooltip }}" {% if editable %}draggable="true" data-entry-id="{{ c.entry_id }}" tabindex="0"{% endif %}>
+    <strong>{{ c.course_code }}</strong>
+    <span class="tt-name">{{ c.course_name }}</span>
+    <span class="tt-line">{{ c.teacher_name }}</span>
+    <span class="tt-line">Room {{ c.room_number }}</span>
+    {% if show_section %}<span class="tt-sec">{{ c.section_label }}</span>{% endif %}
+    {% if c.conflict %}<span class="tt-clash">Clash</span>{% endif %}
+    {% if editable %}<span class="tt-drag-handle" aria-hidden="true" title="Drag to move"><i data-lucide="grip-vertical"></i></span>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro legend(items) %}
+  <ul class="tt-legend" aria-label="Department colours">
+    {% for code, name, color in items %}<li><span class="swatch dept-{{ color }}"></span>{{ code }}<span class="sr-only"> {{ name }}</span></li>{% endfor %}
+  </ul>
+{% endmacro %}
+
+{% macro tt_grid(grid, show_section=true, editable=false) %}
+  {% if not grid.periods %}
+    <p class="muted">There are no time slots yet.</p>
+  {% else %}
+    <div class="tt-desktop table-wrap">
+      <table class="tt-table {{ 'tt-editable' if editable }}" {% if editable %}id="tt-edit-table"{% endif %}>
+        <caption class="sr-only">Weekly timetable{{ ', editable by dragging a class to a new slot' if editable }}</caption>
+        <thead><tr><th scope="col">Time</th>{% for d in grid.days %}<th scope="col">{{ d }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for p in grid.periods %}
+            <tr>
+              <th scope="row">P{{ p.index }}<small>{{ p.label }}</small></th>
+              {% for d in grid.days %}
+                {% set sid = p.slot_ids[d] %}
+                <td {% if editable and sid %}data-slot-id="{{ sid }}"{% endif %}>{% for c in p.cells[d] %}{{ card(c, show_section, editable) }}{% endfor %}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="tt-agenda">
+      {% for d in grid.days %}
+        <section>
+          <h4>{{ d }}</h4>
+          {% for c in grid.agenda[d] %}
+            <div class="agenda-row"><span class="time">{{ c.start }}-{{ c.end }}</span>{{ card(c, show_section) }}</div>
+          {% else %}<p class="muted">No classes</p>{% endfor %}
+        </section>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endmacro %}

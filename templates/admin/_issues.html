@@ -1,0 +1,14 @@
+{# Renders a list of precheck issues: [{"severity","code","message","suggestion"}] #}
+{% macro issue_list(issues) %}
+  <ul class="issue-list">
+    {% for i in issues %}
+      <li class="issue issue-{{ i.severity }}">
+        <span class="pill pill-{{ 'warn' if i.severity == 'warning' else 'danger' }}">{{ 'Error' if i.severity == 'error' else 'Warning' }}</span>
+        <div>
+          <p class="issue-msg">{{ i.message }}</p>
+          {% if i.suggestion %}<p class="issue-fix"><i data-lucide="lightbulb"></i> {{ i.suggestion }}</p>{% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}

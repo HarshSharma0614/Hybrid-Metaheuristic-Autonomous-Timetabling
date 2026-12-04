@@ -1,0 +1,42 @@
+{% extends "app_base.html" %}
+{% block title %}Courses - {{ app_name }}{% endblock %}
+{% block page_title %}Search courses{% endblock %}
+
+{% block content %}
+<form class="filters toolbar" method="get" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Course, code or teacher" aria-label="Search courses">
+  <select name="department" aria-label="Department">
+    <option value="">All departments</option>
+    {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if dept == d.id }}>{{ d.code }}</option>{% endfor %}
+  </select>
+  <select name="semester" aria-label="Semester">
+    <option value="">All semesters</option>
+    {% for n in range(1, max_semester + 1) %}<option value="{{ n }}" {{ 'selected' if semester == n }}>Semester {{ n }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-ghost btn-sm" type="submit">Search</button>
+</form>
+
+{% if not current_user.department_id %}
+  <p class="muted">Tip: <a href="{{ url_for('student.profile') }}">set your department and semester</a> and this page will open on your own courses.</p>
+{% endif %}
+
+{% if courses %}
+  <div class="course-grid">
+    {% for c in courses %}
+      <article class="course-card glass">
+        <div class="course-top"><b>{{ c.code }}</b><span class="pill pill-muted">{{ c.department.code }} Sem {{ c.semester }}</span></div>
+        <h3>{{ c.name }}</h3>
+        <dl class="dl">
+          <dt>Teacher</dt>
+          <dd>{% if c.teacher %}{{ c.teacher.name }}{% if c.teacher.email %}<br><a href="mailto:{{ c.teacher.email }}">{{ c.teacher.email }}</a>{% endif %}{% else %}Not assigned yet{% endif %}</dd>
+          <dt>Classes</dt><dd>{{ c.weekly_classes }} per week</dd>
+          <dt>Room type</dt><dd>{{ c.room_type|capitalize }}</dd>
+        </dl>
+      </article>
+    {% endfor %}
+  </div>
+  <p class="note">{{ courses|length }} course{{ '' if courses|length == 1 else 's' }} found. Rooms and times appear once a timetable is generated.</p>
+{% else %}
+  <div class="card glass empty-state"><h3>No courses found</h3><p class="muted">Try clearing the search or choosing another department or semester.</p></div>
+{% endif %}
+{% endblock %}

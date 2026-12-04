@@ -1,0 +1,46 @@
+{# Shared building blocks for the university pages. #}
+{% macro status_pill(status) -%}
+  {%- set tone = {'approved': 'ok', 'pending': 'warn', 'rejected': 'danger', 'cancelled': 'muted', 'withdrawn': 'muted'}.get(status, 'muted') -%}
+  <span class="pill pill-{{ tone }}">{{ status|capitalize }}</span>
+{%- endmacro %}
+
+{% macro avatar(teacher, size=48) -%}
+  <img class="t-avatar" src="{{ teacher_avatar_url(teacher) }}" width="{{ size }}" height="{{ size }}" alt="{{ teacher.name }}" loading="lazy">
+{%- endmacro %}
+
+{# One real class on one real date. #}
+{% macro session_card(s, programs=none, viewer_id=none, compact=false) %}
+  {% set tone = {'cancelled': 'cancelled', 'postponed': 'cancelled', 'rescheduled': 'moved', 'substituted': 'sub'}.get(s.status, 'normal') %}
+  <article class="sess sess-{{ tone }} {{ 'sess-cover' if viewer_id and s.teacher_id == viewer_id and s.original_teacher_id != viewer_id }}">
+    <header>
+      <span class="sess-time">{{ s.time_label }}</span>
+      {% if s.status != 'scheduled' %}<span class="sess-flag sess-flag-{{ tone }}">{{ s.status_label }}</span>{% endif %}
+      {% if s.needs_cover %}<span class="sess-flag sess-flag-warn">Needs cover</span>{% endif %}
+      {% if s.pending_kind %}<span class="sess-flag sess-flag-pending">{{ s.pending_kind|capitalize }} requested</span>{% endif %}
+      {% if viewer_id and s.status == 'substituted' and s.teacher_id == viewer_id and s.original_teacher_id != viewer_id %}<span class="sess-flag sess-flag-sub">You are covering</span>{% endif %}
+    </header>
+    <h4>{{ s.course_name }} <small>{{ s.course_code }}</small></h4>
+    <dl class="sess-meta">
+      {% if not compact and programs is not none and programs.get(s.department_id) %}<div><dt>Course</dt><dd>{{ programs[s.department_id].name }}</dd></div>{% endif %}
+      <div><dt>Section</dt><dd>{{ s.section_label }}</dd></div>
+      <div><dt>Room</dt><dd>{{ s.room_number }} &middot; {{ s.building }}{% if s.floor is not none %}, floor {{ s.floor }}{% endif %}</dd></div>
+      <div><dt>Date</dt><dd>{{ s.date.strftime('%a %d %b %Y') }}</dd></div>
+      {% if not compact %}<div><dt>Teacher</dt><dd>{{ s.teacher_name }}{% if s.teacher_id != s.original_teacher_id %} <span class="muted">(for {{ s.original_teacher_name }})</span>{% endif %}</dd></div>{% endif %}
+    </dl>
+    {% if s.note and s.status != 'scheduled' %}<p class="sess-note">{{ s.note }}</p>{% elif s.needs_cover %}<p class="sess-note">{{ s.note }}</p>{% endif %}
+  </article>
+{% endmacro %}
+
+{% macro load_bar(hours, max_hours) %}
+  {% set pct = [100, (100 * hours / max_hours)|round|int]|min if max_hours else 0 %}
+  <div class="loadbar" role="img" aria-label="{{ hours }} of {{ max_hours }} hours"><span class="{{ 'over' if pct >= 90 else ('mid' if pct >= 70 else '') }}" style="width: {{ pct }}%"></span></div>
+{% endmacro %}
+
+{% macro week_nav(endpoint, kwargs, view, prev_date, next_date, label) %}
+  <div class="week-nav">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint, view=view, date=prev_date.isoformat(), **kwargs) }}"><i data-lucide="chevron-left"></i> Previous</a>
+    <strong>{{ label }}</strong>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint, view=view, **kwargs) }}">Today</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint, view=view, date=next_date.isoformat(), **kwargs) }}">Next <i data-lucide="chevron-right"></i></a>
+  </div>
+{% endmacro %}

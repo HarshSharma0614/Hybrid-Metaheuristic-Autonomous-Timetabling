@@ -1,0 +1,30 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import status_pill, avatar %}
+{% block title %}Class changes - {{ app_name }}{% endblock %}
+{% block page_title %}Cancel &amp; postpone requests{% endblock %}
+{% block content %}
+<div class="u-stats">
+  <a class="u-stat" href="?status=pending"><i data-lucide="hourglass"></i><b>{{ counts.pending }}</b><span>Pending</span></a>
+  <a class="u-stat" href="?status=approved"><i data-lucide="check-circle-2"></i><b>{{ counts.approved }}</b><span>Approved</span></a>
+  <a class="u-stat" href="?status=rejected"><i data-lucide="x-circle"></i><b>{{ counts.rejected }}</b><span>Rejected</span></a>
+</div>
+<div class="toolbar"><form class="filters" method="get">
+  <select name="status">{% for s in ['pending','approved','rejected','withdrawn'] %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s|capitalize }}</option>{% endfor %}<option value="all" {{ 'selected' if status == 'all' }}>All</option></select>
+  <select name="kind"><option value="">All types</option><option value="cancel" {{ 'selected' if kind == 'cancel' }}>Cancel</option><option value="postpone" {{ 'selected' if kind == 'postpone' }}>Postpone</option><option value="substitute" {{ 'selected' if kind == 'substitute' }}>Substitute</option></select>
+  <button class="btn btn-ghost btn-sm">Filter</button></form></div>
+<div class="card glass table-card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Teacher</th><th>Class</th><th>Request</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for r in requests %}<tr>
+    <td>{{ avatar(r.teacher, 32) }} {{ r.teacher.name }}</td>
+    <td>{{ r.course.code }} {{ r.course.name }}<br><small class="muted">{{ r.section.label }} &middot; {{ r.class_date.strftime('%a %d %b %Y') }} &middot; {{ r.timeslot.start_time.strftime('%H:%M') }}</small></td>
+    <td><b>{{ {'cancel': 'Cancel', 'postpone': 'Postpone', 'substitute': 'Needs substitute'}[r.kind] }}</b>
+      {% if r.kind == 'postpone' %}<br><small>to {{ r.new_date.strftime('%a %d %b') }}, {{ r.new_start.strftime('%H:%M') }}-{{ r.new_end.strftime('%H:%M') }}, room {{ r.new_classroom.room_number if r.new_classroom else '?' }}</small>{% endif %}
+      <br><small class="muted">{{ r.reason }}</small>{% if r.admin_note %}<br><small class="muted">Admin: {{ r.admin_note }}</small>{% endif %}</td>
+    <td>{{ status_pill(r.status) }}</td>
+    <td class="col-actions">{% if r.status == 'pending' %}
+      <form method="post" action="{{ url_for('admin.changes_decide', request_id=r.id) }}" class="inline-decide"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input name="note" placeholder="Note (optional)" maxlength="500" aria-label="Note">
+        <button class="btn btn-primary btn-sm" name="decision" value="approve">{{ 'Find substitute' if r.kind == 'substitute' else 'Approve' }}</button>
+        <button class="btn btn-danger btn-sm" name="decision" value="reject">Reject</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No requests.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

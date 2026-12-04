@@ -1,0 +1,50 @@
+{% extends "app_base.html" %}
+{% block title %}Add a whole week - {{ app_name }}{% endblock %}
+{% block page_title %}Add a whole week of time slots{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('admin.timeslots_list') }}">&larr; Back to time slots</a></p>
+<div class="card glass form-card">
+  <p class="muted">Describe one day and it is repeated on every day you tick. Slots that already exist are skipped,
+    so it is safe to run this again.</p>
+  {% if errors %}<div class="form-alert" role="alert"><i data-lucide="alert-circle"></i><span>Please fix the highlighted fields.</span></div>{% endif %}
+
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <fieldset class="field">
+      <legend>Days</legend>
+      <div class="check-row">
+        {% for d in all_days %}
+          <label class="check"><input type="checkbox" name="days" value="{{ d }}" {{ 'checked' if d in form.days }}><span>{{ d }}</span></label>
+        {% endfor %}
+      </div>
+      {% if errors.days %}<div class="error-text">{{ errors.days }}</div>{% endif %}
+    </fieldset>
+
+    <div class="field-row">
+      {% for name, label, kind in [("first_start", "First period starts at", "time"), ("period_minutes", "Period length (minutes)", "number"), ("periods", "Periods per day", "number")] %}
+        <div class="field">
+          <label for="b-{{ name }}">{{ label }}</label>
+          <input id="b-{{ name }}" name="{{ name }}" type="{{ kind }}" value="{{ form[name] }}" required {{ 'class=has-error' if errors[name] }}>
+          {% if errors[name] %}<div class="error-text">{{ errors[name] }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="field-row">
+      {% for name, label in [("break_after", "Break after period (0 = none)"), ("break_minutes", "Break length (minutes)")] %}
+        <div class="field">
+          <label for="b-{{ name }}">{{ label }}</label>
+          <input id="b-{{ name }}" name="{{ name }}" type="number" value="{{ form[name] }}" required {{ 'class=has-error' if errors[name] }}>
+          {% if errors[name] %}<div class="error-text">{{ errors[name] }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Create time slots</button>
+      <a class="btn btn-ghost" href="{{ url_for('admin.timeslots_list') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import avatar %}
+{% block title %}Teachers - {{ app_name }}{% endblock %}
+{% block page_title %}Teachers{% endblock %}
+{% block content %}
+<div class="toolbar"><form class="filters" method="get" role="search"><input type="search" name="q" value="{{ q }}" placeholder="Search teacher or subject">
+  <select name="mine"><option value="1" {{ 'selected' if mine_only }}>My teachers</option><option value="0" {{ 'selected' if not mine_only }}>All faculty</option></select>
+  <button class="btn btn-ghost btn-sm">Filter</button></form></div>
+<div class="faculty-grid">{% for c in cards %}{% set t = c.teacher %}
+  <article class="card glass faculty-card">{{ avatar(t, 84) }}<h3>{{ t.name }}</h3>
+    <p class="muted">{{ t.designation or 'Faculty' }}<br>{{ t.department.name }}</p>
+    <div class="chips">{% for s in c.subjects %}<span class="chip">{{ s }}</span>{% endfor %}</div>
+    <p><small>{{ t.email }}{% if t.phone %}<br>{{ t.phone }}{% endif %}</small></p>{% if t.bio %}<p class="muted"><small>{{ t.bio }}</small></p>{% endif %}
+  </article>{% else %}<div class="card glass empty-state"><h3>No teachers found</h3></div>{% endfor %}</div>
+{% endblock %}

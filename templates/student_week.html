@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import session_card %}
+{% block title %}This week - {{ app_name }}{% endblock %}
+{% block page_title %}This week{% endblock %}
+{% block content %}
+{% if not has_section %}<div class="card glass empty-state"><h3>Choose your section first</h3><p class="muted">Set your department, semester and section in your profile.</p><a class="btn btn-primary btn-sm" href="{{ url_for('student.profile') }}">Open profile</a></div>
+{% else %}
+<div class="week-nav"><a class="btn btn-ghost btn-sm" href="{{ url_for('student.week', date=prev_date.isoformat()) }}"><i data-lucide="chevron-left"></i> Previous</a>
+  <strong>{{ monday.strftime('%d %b') }} - {{ days[-1].strftime('%d %b %Y') }}</strong>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('student.week') }}">Today</a>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('student.week', date=next_date.isoformat()) }}">Next <i data-lucide="chevron-right"></i></a></div>
+{% if changes %}<div class="card glass change-banner"><h3><i data-lucide="megaphone"></i> {{ changes|length }} change(s) this week</h3>
+  <ul class="plain-list">{% for s in changes %}<li><b>{{ s.course_code }}</b> {{ s.date.strftime('%a %d %b') }} {{ s.time_label }}: {{ s.status_label }}{% if s.note %} - {{ s.note }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+<div class="week-board">{% for d in days %}<section class="week-col {{ 'is-today' if d == today }}"><h3>{{ d.strftime('%A') }} <small>{{ d.strftime('%d %b') }}</small></h3>
+  {% for s in board[d] %}{{ session_card(s, none, none, false) }}{% else %}<p class="muted week-free">No classes</p>{% endfor %}</section>{% endfor %}</div>
+{% endif %}
+{% endblock %}

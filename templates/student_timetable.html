@@ -1,0 +1,41 @@
+{% extends "app_base.html" %}
+{% from "_timetable_grid.html" import tt_grid, legend %}
+{% block title %}My timetable - {{ app_name }}{% endblock %}
+{% block page_title %}My timetable{% endblock %}
+
+{% block content %}
+{% if not latest %}
+  <div class="card glass empty-state"><h3>No timetable has been published yet</h3>
+    <p class="muted">Check back after your administrator generates one.</p></div>
+{% else %}
+  <form class="filters tt-filters" method="get" role="search">
+    <select name="department_id" aria-label="Department"><option value="">Department</option>
+      {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if selected_dept == d.id }}>{{ d.code }}</option>{% endfor %}</select>
+    <select name="semester" aria-label="Semester"><option value="">Semester</option>
+      {% for n in range(1, max_semester + 1) %}<option value="{{ n }}" {{ 'selected' if selected_sem == n }}>Semester {{ n }}</option>{% endfor %}</select>
+    <select name="section_id" aria-label="Section"><option value="">Section</option>
+      {% for s in sections %}<option value="{{ s.id }}" data-dept="{{ s.department_id }}" data-sem="{{ s.semester }}" {{ 'selected' if section and section.id == s.id }}>{{ s.label }}</option>{% endfor %}</select>
+    <input type="search" name="q" value="{{ q }}" placeholder="Search course, teacher, room" aria-label="Search">
+    <button class="btn btn-primary btn-sm" type="submit">Show</button>
+  </form>
+
+  {% if not section %}
+    <div class="card glass empty-state"><h3>Choose a section</h3>
+      <p class="muted">Pick your department, semester and section above. You can also <a href="{{ url_for('student.profile') }}">save them in your profile</a> so this page opens on your own timetable.</p></div>
+  {% else %}
+    <div class="print-only print-head"><h2>{{ section.label }} timetable</h2><p>Generated {{ latest.generated_at.strftime('%d %b %Y') }}</p></div>
+    <div class="toolbar tt-toolbar">
+      <div><b>{{ section.label }}</b> <span class="muted">{{ shown }} classes a week.</span> {{ legend(legend_items) }}</div>
+      <div class="toolbar-actions">
+        <button type="button" class="btn btn-ghost btn-sm" data-print><i data-lucide="printer"></i> Print</button>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('student.timetable_download', section_id=section.id) }}"><i data-lucide="download"></i> Download Excel</a>
+      </div>
+    </div>
+    <div class="card glass tt-card-wrap">
+      {% if shown == 0 %}<p class="muted">{{ 'No classes match your search.' if q else 'This section has no classes in the latest timetable.' }}</p>{% endif %}
+      {{ tt_grid(grid, show_section=false) }}
+    </div>
+    <p class="note">Hover over a class (or tap it) to see the full details. Teacher and room are shown on each card.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

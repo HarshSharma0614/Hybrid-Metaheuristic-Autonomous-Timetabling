@@ -1,0 +1,101 @@
+{# ==========================================================================
+   TIMETABLE AI mascots - Timmy (admin) and Tia (student).
+   One shared visual language (rounded 2.5D robot, cyan/lime/purple glow,
+   a small floating holographic timetable chip) with just the accent
+   palette and a couple of silhouette details swapped between the two, so
+   they read as siblings from the same product rather than two unrelated
+   stickers. Pure inline SVG - no external image, no copyrighted design.
+   enhance.js drives idle / blink / look / wave / thinking / celebrate /
+   concerned for whichever one is present on the page.
+   ========================================================================== #}
+{% if current_user.role == 'admin' %}
+<div class="ai-mascot ai-mascot--timmy" id="timmy" role="button" tabindex="0"
+     aria-label="Open Timmy, your admin timetable AI assistant"
+     data-href="{{ url_for('admin.ai_assistant_home') }}">
+  <div class="m-bubble" id="timmy-bubble" aria-live="polite"></div>
+
+  <svg class="m-svg" viewBox="0 0 120 132" aria-hidden="true">
+    <ellipse class="m-shadow" cx="60" cy="122" rx="22" ry="5"></ellipse>
+
+    {# holographic timetable chip, floats beside the head #}
+    <g class="holo" transform="translate(84,14)">
+      <line class="holo-wire" x1="-14" y1="18" x2="-2" y2="10"></line>
+      <rect class="holo-panel" x="-2" y="-10" width="34" height="26" rx="5"></rect>
+      <line class="holo-grid" x1="4" y1="-3" x2="26" y2="-3"></line>
+      <line class="holo-grid" x1="4" y1="3" x2="26" y2="3"></line>
+      <line class="holo-grid" x1="4" y1="9" x2="26" y2="9"></line>
+      <rect class="holo-cell" x="4" y="0" width="9" height="4.5" rx="1.2"></rect>
+      <g class="m-think" transform="translate(6,-18)">
+        <circle class="think-dot" cx="0" cy="0" r="2"></circle>
+        <circle class="think-dot" cx="8" cy="0" r="2"></circle>
+        <circle class="think-dot" cx="16" cy="0" r="2"></circle>
+      </g>
+    </g>
+
+    <g class="m-arm" style="transform-origin: 90px 78px;">
+      <rect x="86" y="70" width="10" height="30" rx="5" class="m-arm-shape"></rect>
+    </g>
+
+    {# body #}
+    <rect x="34" y="66" width="52" height="38" rx="18" class="m-body"></rect>
+    <circle class="m-core" cx="60" cy="85" r="6"></circle>
+
+    {# head #}
+    <rect x="26" y="18" width="68" height="54" rx="26" class="m-body"></rect>
+    <rect x="42" y="4" width="4" height="16" rx="2" class="m-antenna"></rect>
+    <circle class="m-antenna-tip" cx="44" cy="4" r="4.5"></circle>
+
+    <g class="m-eyes">
+      <rect class="m-eye" id="timmy-eye-l" x="42" y="38" width="9" height="13" rx="4"></rect>
+      <rect class="m-eye" id="timmy-eye-r" x="66" y="38" width="9" height="13" rx="4"></rect>
+    </g>
+    <path class="m-brow" d="M 39 33 L 53 31"></path>
+    <path class="m-brow" d="M 65 31 L 79 33"></path>
+    <path class="m-mouth" id="timmy-mouth" d="M 47 58 Q 60 64 73 58"></path>
+  </svg>
+</div>
+{% else %}
+<div class="ai-mascot ai-mascot--tia" id="tia" role="button" tabindex="0"
+     aria-label="Tia, your timetable AI assistant"
+     data-href="">
+  <div class="m-bubble" id="tia-bubble" aria-live="polite"></div>
+
+  <svg class="m-svg" viewBox="0 0 120 132" aria-hidden="true">
+    <ellipse class="m-shadow" cx="60" cy="122" rx="22" ry="5"></ellipse>
+
+    <g class="holo" transform="translate(84,14)">
+      <line class="holo-wire" x1="-14" y1="18" x2="-2" y2="10"></line>
+      <rect class="holo-panel" x="-2" y="-10" width="34" height="26" rx="5"></rect>
+      <line class="holo-grid" x1="4" y1="-3" x2="26" y2="-3"></line>
+      <line class="holo-grid" x1="4" y1="3" x2="26" y2="3"></line>
+      <line class="holo-grid" x1="4" y1="9" x2="26" y2="9"></line>
+      <rect class="holo-cell" x="15" y="0" width="9" height="4.5" rx="1.2"></rect>
+      <g class="m-think" transform="translate(6,-18)">
+        <circle class="think-dot" cx="0" cy="0" r="2"></circle>
+        <circle class="think-dot" cx="8" cy="0" r="2"></circle>
+        <circle class="think-dot" cx="16" cy="0" r="2"></circle>
+      </g>
+    </g>
+
+    <g class="m-arm" style="transform-origin: 90px 78px;">
+      <rect x="86" y="70" width="10" height="28" rx="5" class="m-arm-shape"></rect>
+    </g>
+
+    <rect x="34" y="66" width="52" height="38" rx="20" class="m-body"></rect>
+    <circle class="m-core" cx="60" cy="85" r="6"></circle>
+
+    <rect x="24" y="16" width="72" height="56" rx="30" class="m-body"></rect>
+    {# curved swoosh antenna, softer silhouette than Timmy's #}
+    <path class="m-antenna" d="M 44 16 Q 30 4 18 8"></path>
+    <circle class="m-antenna-tip" cx="18" cy="8" r="4.5"></circle>
+
+    <g class="m-eyes">
+      <ellipse class="m-eye" id="tia-eye-l" cx="46.5" cy="45" rx="5.5" ry="7"></ellipse>
+      <ellipse class="m-eye" id="tia-eye-r" cx="71.5" cy="45" rx="5.5" ry="7"></ellipse>
+    </g>
+    <path class="m-brow" d="M 40 35 Q 47 31 54 34"></path>
+    <path class="m-brow" d="M 66 34 Q 73 31 80 35"></path>
+    <path class="m-mouth" id="tia-mouth" d="M 47 58 Q 60 65 73 58"></path>
+  </svg>
+</div>
+{% endif %}

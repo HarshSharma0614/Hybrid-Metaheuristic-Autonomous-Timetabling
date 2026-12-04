@@ -1,0 +1,30 @@
+{% extends "app_base.html" %}
+{% block title %}Import data - {{ app_name }}{% endblock %}
+{% block page_title %}Import data{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Upload a CSV or Excel (.xlsx) file, check the preview, then confirm. Nothing is saved until you confirm, and if any row has an error
+  nothing at all is saved. Import in this order: departments, time slots, teachers, classrooms, sections, courses. Up to {{ '{:,}'.format(max_rows) }} rows per file.</p>
+
+<div class="import-grid">
+  {% for kind in kinds %}
+    <section class="card glass">
+      <h3>{{ loop.index }}. {{ kind.label }}</h3>
+      <p class="muted">{{ kind.help }}</p>
+      <p class="cols"><b>Required columns:</b> {% for c in kind.required %}<code>{{ c }}</code> {% endfor %}
+        {% if kind.optional %}<br><b>Optional:</b> {% for c in kind.optional %}<code>{{ c }}</code> {% endfor %}{% endif %}</p>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.import_template', kind_key=kind.key) }}"><i data-lucide="download"></i> Sample CSV</a>
+      <form method="post" action="{{ url_for('admin.import_upload', kind_key=kind.key) }}" enctype="multipart/form-data" class="upload-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="file-{{ kind.key }}" class="sr-only">File for {{ kind.label }}</label>
+          <input id="file-{{ kind.key }}" type="file" name="file" accept=".csv,.xlsx" required></div>
+        <fieldset class="field"><legend>If a row already exists</legend>
+          <label class="check"><input type="radio" name="mode" value="skip" checked><span>Skip it</span></label>
+          <label class="check"><input type="radio" name="mode" value="update"><span>Update it</span></label>
+        </fieldset>
+        <button class="btn btn-primary btn-sm" type="submit">Upload and preview</button>
+      </form>
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

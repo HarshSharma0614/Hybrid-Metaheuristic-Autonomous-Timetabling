@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Sign in - {{ app_name }}{% endblock %}
+
+{% block body %}
+{% include "_navbar.html" %}
+<main class="auth-wrap">
+  <section class="auth-card glass" aria-labelledby="login-title">
+    <h1 id="login-title">Sign in</h1>
+    <p class="muted">Choose the type of account you have.</p>
+
+    {% if error %}
+      <div class="form-alert" role="alert"><i data-lucide="alert-circle"></i><span>{{ error }}</span></div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      <div class="segmented" role="radiogroup" aria-label="Account type">
+        <label><input type="radio" name="role" value="student" {{ 'checked' if selected_role == 'student' }}><span>Student</span></label>
+        <label><input type="radio" name="role" value="teacher" {{ 'checked' if selected_role == 'teacher' }}><span>Teacher</span></label>
+        <label><input type="radio" name="role" value="admin" {{ 'checked' if selected_role == 'admin' }}><span>Admin</span></label>
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username"
+               placeholder="you@college.com" required autofocus {{ 'class=has-error' if error }}>
+      </div>
+
+      <div class="field">
+        <div class="field-label-row">
+          <label for="password">Password</label>
+          <a class="field-hint-link" href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
+        </div>
+        <div class="input-wrap has-toggle">
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 placeholder="Your password" required {{ 'class=has-error' if error }}>
+          <button type="button" class="pw-toggle" data-toggle-password="password"
+                  aria-label="Show password" aria-pressed="false"><i data-lucide="eye"></i></button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    </form>
+
+    {% if allow_registration %}
+      <p class="auth-foot">New student? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+    {% else %}
+      <p class="auth-foot">Accounts are created by your college administrator.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,60 @@
+{# Daily / weekly / upcoming views of one teacher's timetable. Used by teacher and admin pages. #}
+{% from "_u_macros.html" import session_card, week_nav, load_bar %}
+<div class="u-tabs" role="tablist" aria-label="Timetable view">
+  {% for key, label, icon in [('day', 'Daily', 'sun'), ('week', 'Weekly', 'calendar-days'), ('upcoming', 'Upcoming', 'calendar-clock')] %}
+    <a role="tab" aria-selected="{{ 'true' if view == key else 'false' }}" class="u-tab {{ 'active' if view == key }}"
+       href="{{ url_for(nav_endpoint, view=key, date=date.isoformat(), **nav_kwargs) }}"><i data-lucide="{{ icon }}"></i>{{ label }}</a>
+  {% endfor %}
+  <span class="spacer"></span>
+  <div class="workload-chip" title="Recurring weekly teaching hours">
+    <span><b>{{ recurring_hours }}</b> / {{ max_hours }} h per week</span>
+    {{ load_bar(recurring_hours, max_hours) }}
+    <small>{{ recurring_classes }} classes in the weekly timetable</small>
+  </div>
+</div>
+
+{% if not has_timetable %}
+  <div class="card glass empty-state"><h3>No timetable published yet</h3><p class="muted">Once an administrator generates a timetable, your classes appear here.</p></div>
+{% elif view == 'day' %}
+  {{ week_nav(nav_endpoint, nav_kwargs, 'day', prev_date, next_date, date.strftime('%A, %d %B %Y')) }}
+  {% if sessions %}
+    <div class="sess-grid">{% for s in sessions %}{{ session_card(s, programs, teacher.id) }}{% endfor %}</div>
+  {% else %}
+    <div class="card glass empty-state"><h3>{{ 'Sunday - no classes' if date.weekday() == 6 else 'No classes on this day' }}</h3><p class="muted">Enjoy the free time.</p></div>
+  {% endif %}
+{% elif view == 'week' %}
+  {{ week_nav(nav_endpoint, nav_kwargs, 'week', prev_date, next_date, monday.strftime('%d %b') ~ ' - ' ~ days[-1].strftime('%d %b %Y')) }}
+  <p class="muted">This week: <b>{{ week_classes }}</b> classes, <b>{{ week_hours }}</b> teaching hours.</p>
+  <div class="week-board">
+    {% for d in days %}
+      <section class="week-col {{ 'is-today' if d == today }}">
+        <h3>{{ d.strftime('%A') }} <small>{{ d.strftime('%d %b') }}</small></h3>
+        {% for s in board[d] %}{{ session_card(s, programs, teacher.id, true) }}{% else %}<p class="muted week-free">Free</p>{% endfor %}
+      </section>
+    {% endfor %}
+  </div>
+  <div class="card glass table-card" style="margin-top:1rem">
+    <div class="table-wrap"><table class="table">
+      <caption class="sr-only">Weekly list</caption>
+      <thead><tr><th>Date</th><th>Time</th><th>Subject</th><th>Course</th><th>Section</th><th>Room</th><th>Building</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for s in week_sessions %}
+          <tr class="{{ 'row-off' if not s.active }}">
+            <td>{{ s.date.strftime('%a %d %b') }}</td><td>{{ s.time_label }}</td>
+            <td>{{ s.course_code }} {{ s.course_name }}</td>
+            <td>{{ programs[s.department_id].name if programs.get(s.department_id) else '-' }}</td>
+            <td>{{ s.section_label }}</td><td>{{ s.room_number }}</td><td>{{ s.building }}, fl. {{ s.floor }}</td>
+            <td>{{ s.status_label }}{% if s.status == 'substituted' and s.teacher_id == teacher.id and s.original_teacher_id != teacher.id %} (covering){% endif %}</td>
+          </tr>
+        {% else %}<tr><td colspan="8" class="muted">No classes this week.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </div>
+{% else %}
+  <p class="muted">Next 14 days - <b>{{ upcoming_count }}</b> classes.</p>
+  {% for d, items in grouped.items() %}
+    <h3 class="day-head">{{ d.strftime('%A, %d %B') }}{% if d == today %} <span class="pill pill-ok">Today</span>{% endif %}</h3>
+    <div class="sess-grid">{% for s in items %}{{ session_card(s, programs, teacher.id) }}{% endfor %}</div>
+  {% else %}
+    <div class="card glass empty-state"><h3>Nothing coming up</h3><p class="muted">No classes in the next two weeks.</p></div>
+  {% endfor %}
+{% endif %}

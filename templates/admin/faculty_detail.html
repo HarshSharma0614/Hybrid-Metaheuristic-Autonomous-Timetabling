@@ -1,0 +1,37 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import avatar, status_pill %}
+{% block title %}{{ teacher.name }} - {{ app_name }}{% endblock %}
+{% block page_title %}{{ teacher.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.faculty_list') }}">&larr; All faculty</a></p>
+<div class="u-two">
+  <section class="card glass">
+    <div class="profile-head">{{ avatar(teacher, 120) }}
+      <div><h2>{{ teacher.name }}</h2><p class="muted">{{ teacher.designation or 'Faculty' }}, {{ teacher.department.name }}</p>
+        <p>{{ teacher.email or 'No email' }}<br>{{ teacher.phone or '' }}</p>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.teachers_edit', item_id=teacher.id) }}">Edit profile &amp; availability</a></div></div>
+    <dl class="dl"><dt>Employee ID</dt><dd>{{ teacher.employee_id or '-' }}</dd>
+      <dt>Login</dt><dd>{{ teacher.user.email if teacher.user else 'No login yet' }}</dd>
+      <dt>Max weekly hours</dt><dd>{{ teacher.max_weekly_hours }}</dd></dl>
+    <h3>Subjects taught</h3><div class="chips">{% for c in subjects %}<span class="chip">{{ c.code }} {{ c.name }}</span>{% else %}<span class="muted">None</span>{% endfor %}</div>
+    <h3>Subject expertise (can cover)</h3><div class="chips">{% for c in expertise %}<span class="chip">{{ c.code }} {{ c.name }}</span>{% else %}<span class="muted">Not set</span>{% endfor %}</div>
+  </section>
+  <section class="card glass">
+    <h3>Profile photo</h3>
+    <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="upload">
+      <div class="field"><input type="file" name="photo" accept=".png,.jpg,.jpeg,.webp" aria-label="Photo">{% if errors.photo %}<div class="error-text">{{ errors.photo }}</div>{% endif %}</div>
+      <button class="btn btn-primary btn-sm">Upload photo</button></form>
+    <div class="form-actions">
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="default_avatar"><button class="btn btn-ghost btn-sm">Switch to default avatar</button></form>
+      {% if teacher.photo_filename and teacher.use_default_avatar %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="use_photo"><button class="btn btn-ghost btn-sm">Use uploaded photo</button></form>{% endif %}</div>
+    <h3>{{ 'Reset password' if teacher.user else 'Create login' }}</h3>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="create_account">
+      <div class="field"><label for="pw">New password</label><input id="pw" type="password" name="password" autocomplete="new-password"><div class="hint">8+ characters with a letter and a number.</div></div>
+      <button class="btn btn-ghost btn-sm">{{ 'Reset password' if teacher.user else 'Create teacher login' }}</button></form>
+    <h3>Recent leave</h3>
+    <ul class="plain-list">{% for l in leaves %}<li>{{ status_pill(l.status) }} {{ l.leave_type }}, {{ l.start_date.strftime('%d %b') }}-{{ l.end_date.strftime('%d %b %Y') }} <a href="{{ url_for('admin.leaves_detail', leave_id=l.id) }}">open</a></li>{% else %}<li class="muted">None</li>{% endfor %}</ul>
+  </section>
+</div>
+<h2>Weekly timetable</h2>
+{% include "_timetable_views.html" %}
+{% endblock %}

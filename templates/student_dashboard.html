@@ -1,0 +1,129 @@
+{% extends "app_base.html" %}
+{% block title %}My dashboard - {{ app_name }}{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-intro">
+  <h2>Hello, {{ current_user.name.split()[0] }}</h2>
+  <p>Your timetable will appear here once your college publishes one.</p>
+</div>
+
+
+{% if pending_swap %}
+<div class="banner" role="status">
+  <i data-lucide="repeat"></i>
+  <p><strong>Swap request pending.</strong> You asked to move to {{ pending_swap.to_section.label }} on
+    {{ pending_swap.created_at.strftime('%d %b %Y') }}. <a href="{{ url_for('student.swap_request') }}">View or cancel it.</a></p>
+</div>
+{% endif %}
+
+{% if latest and current_user.section_id %}
+<section class="card glass interactive-card glow-purple float-card" style="--float-delay: 0.6s; margin-bottom:1rem" aria-labelledby="next-title">
+  <h3 id="next-title">Next class</h3>
+  {% if next_card %}
+    <p><b>{{ next_card.course_code }}</b> {{ next_card.course_name }} - {{ next_card.day }} {{ next_card.start }}-{{ next_card.end }},
+      room {{ next_card.room_number }} with {{ next_card.teacher_name }}.
+      <span class="muted" id="next-class-countdown" data-next-class="{{ next_dt }}"></span></p>
+  {% else %}
+    <p class="muted">No upcoming classes found in the published timetable.</p>
+  {% endif %}
+
+  {% if today_classes %}
+    <h4 style="margin-top:1rem">Today</h4>
+    <ul class="checkin-list">
+      {% for row in today_classes %}
+        <li class="checkin-row">
+          <span><b>{{ row.card.course_code }}</b> {{ row.card.start }}-{{ row.card.end }}, room {{ row.card.room_number }}</span>
+          {% if row.checked_in %}
+            <span class="pill pill-ok"><i data-lucide="check"></i> Checked in</span>
+          {% elif row.can_checkin %}
+            <form method="post" action="{{ url_for('student.attendance_checkin') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="entry_id" value="{{ row.card.entry_id }}">
+              <button class="btn btn-primary btn-sm" type="submit">Check in</button>
+            </form>
+          {% elif row.upcoming %}
+            <span class="pill pill-muted">Opens 10 min before</span>
+          {% else %}
+            <span class="pill pill-muted">Ended</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <p style="margin-top:0.8rem">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('student.attendance') }}"><i data-lucide="clipboard-check"></i> Attendance history</a>
+    <button type="button" class="btn btn-ghost btn-sm" id="enable-reminders-btn" hidden><i data-lucide="bell"></i> Enable browser reminders</button>
+  </p>
+</section>
+{% endif %}
+
+<div class="two-col">
+  <section class="card glass interactive-card glow-lime" aria-labelledby="status-title">
+    <h3 id="status-title">Your classes this week</h3>
+    {% if not latest %}
+      <p>No timetable has been published yet. Check back after your administrator runs the scheduler.</p>
+    {% elif not current_user.section_id %}
+      <p>A timetable is available. <a href="{{ url_for('student.profile') }}">Choose your department, semester and section</a> to see your classes.</p>
+    {% elif not week %}
+      <p>Your section has no classes in the latest timetable.</p>
+    {% else %}
+      <div class="week-list">
+        {% for day, entries in week.items() %}
+          <div class="week-day"><h4>{{ day }}</h4>
+            <ul>
+              {% for e in entries %}
+                <li><span class="time">{{ e.timeslot.start_time.strftime('%H:%M') }}-{{ e.timeslot.end_time.strftime('%H:%M') }}</span>
+                  <span><b>{{ e.course.code }}</b> {{ e.course.name }}<br>
+                  <span class="muted">{{ e.teacher.name }}, room {{ e.classroom.room_number }}</span></span></li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="note">Generated on {{ latest.generated_at.strftime('%d %b %Y, %H:%M') }} UTC.</p>
+      <p><a class="btn btn-primary btn-sm" href="{{ url_for('student.timetable') }}">Open weekly timetable</a>
+         <a class="btn btn-ghost btn-sm" href="{{ url_for('student.timetable_download', section_id=current_user.section_id) }}">Download Excel</a>
+         <a class="btn btn-ghost btn-sm" href="{{ url_for('student.timetable_calendar') }}"><i data-lucide="calendar-plus"></i> Download .ics</a></p>
+      <details class="calendar-sync-note">
+        <summary class="muted" style="cursor:pointer">Keep this synced automatically in Google/Apple/Outlook calendar</summary>
+        <p class="muted" style="font-size:0.85rem">Add this link in your calendar app as a "subscribe by URL" or "add calendar from URL" - it refreshes itself, so you don't need to re-download it when a new timetable is published.</p>
+        <div class="calendar-sync-url">
+          <input type="text" id="calendar-feed-url" readonly value="{{ calendar_feed_url }}" onclick="this.select()" aria-label="Calendar subscription link">
+          <button type="button" class="btn btn-ghost btn-sm" data-copy-target="calendar-feed-url"><i data-lucide="copy"></i> Copy</button>
+        </div>
+      </details>
+    {% endif %}
+  </section>
+
+  <section class="card glass interactive-card glow-cyan" aria-labelledby="profile-title">
+    <h3 id="profile-title">Your profile</h3>
+    <dl class="dl">
+      <dt>Name</dt><dd>{{ current_user.name }}</dd>
+      <dt>Email</dt><dd>{{ current_user.email }}</dd>
+      <dt>Department</dt><dd>{{ current_user.department.name if current_user.department else 'Not set yet' }}</dd>
+      <dt>Semester</dt><dd>{{ current_user.semester if current_user.semester else 'Not set yet' }}</dd>
+      <dt>Section</dt><dd>{{ current_user.section.label if current_user.section else 'Not set yet' }}</dd>
+    </dl>
+    <p><a class="btn btn-ghost btn-sm" href="{{ url_for('student.profile') }}">Edit profile</a>
+       <a class="btn btn-ghost btn-sm" href="{{ url_for('student.courses') }}">Browse courses</a>
+       <a class="btn btn-ghost btn-sm" href="{{ url_for('student.swap_request') }}"><i data-lucide="repeat"></i> Swap section</a>
+       <a class="btn btn-ghost btn-sm" href="{{ url_for('student.notifications') }}"><i data-lucide="bell"></i> Notifications</a></p>
+  </section>
+</div>
+
+{# Data for static/js/reminders.js - your own upcoming schedule and reminder
+   preferences, never anyone else's. Browser reminders only fire while this
+   tab is open; nothing here is sent anywhere. #}
+<script type="application/json" id="student-schedule-data">{{ schedule_data|tojson }}</script>
+<script type="application/json" id="student-reminder-config">{{ {
+  "enabled": current_user.reminder_enabled,
+  "minutes": current_user.reminder_minutes,
+  "channel": current_user.reminder_channel,
+}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reminders.js') }}" defer></script>
+{% endblock %}

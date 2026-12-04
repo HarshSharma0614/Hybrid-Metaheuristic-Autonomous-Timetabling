@@ -1,0 +1,13 @@
+{# Notification bell: unread badge + dropdown of the latest notifications (filled by university.js). #}
+<div class="bell" data-bell data-recent-url="{{ url_for('notify.recent') }}" data-read-all-url="{{ url_for('notify.mark_all_read') }}">
+  <button type="button" class="icon-btn bell-btn" data-bell-toggle aria-expanded="false" aria-label="Notifications">
+    <i data-lucide="bell"></i>
+    <span class="bell-badge" data-bell-count {{ 'hidden' if not unread_notifications }}>{{ unread_notifications if unread_notifications and unread_notifications < 100 else ('99+' if unread_notifications else '') }}</span>
+  </button>
+  <div class="bell-panel glass" data-bell-panel hidden>
+    <div class="bell-head"><b>Notifications</b>
+      <button type="button" class="link-btn" data-bell-readall>Mark all read</button></div>
+    <ul class="bell-list" data-bell-list><li class="muted bell-empty">Loading...</li></ul>
+    <a class="bell-foot" href="{{ url_for('notify.history') }}">View all notifications</a>
+  </div>
+</div>

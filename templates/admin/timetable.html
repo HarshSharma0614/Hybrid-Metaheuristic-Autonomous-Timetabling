@@ -1,0 +1,84 @@
+{% extends "app_base.html" %}
+{% from "_timetable_grid.html" import tt_grid, legend %}
+{% block title %}Timetable preview - {{ app_name }}{% endblock %}
+{% block page_title %}Timetable preview{% endblock %}
+
+{% block content %}
+{% if not gen %}
+  <div class="card glass empty-state"><h3>No timetable yet</h3>
+    <p class="muted">Generate a timetable first, then it appears here as a weekly grid.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.generate') }}">Generate timetable</a></div>
+{% else %}
+  <div class="print-only print-head">
+    <h2>Timetable, run #{{ gen.id }}</h2>
+    <p>{% if selected.section %}{% for s in sections %}{% if s.id == selected.section %}{{ s.label }}{% endif %}{% endfor %}{% endif %}
+       {% if selected.teacher %}{% for t in teachers %}{% if t.id == selected.teacher %}Teacher: {{ t.name }}{% endif %}{% endfor %}{% endif %}
+       {% if selected.room %}{% for r in rooms %}{% if r.id == selected.room %}Room {{ r.room_number }}{% endif %}{% endfor %}{% endif %}
+       Generated {{ gen.generated_at.strftime('%d %b %Y') }}</p>
+  </div>
+
+  {% if conflicts %}
+    <div class="banner" role="alert"><i data-lucide="triangle-alert"></i>
+      <p><strong>{{ conflicts }} classes clash</strong> (same teacher, room or section at the same time). They are outlined in red and marked "Clash".
+        Data changed after this timetable was generated. <a href="{{ url_for('admin.generate') }}">Generate a new timetable</a>.</p></div>
+  {% endif %}
+  {% if gen.hard_constraint_violations and not conflicts %}
+    <div class="banner" role="alert"><i data-lucide="triangle-alert"></i>
+      <p>This timetable breaks {{ gen.hard_constraint_violations }} rule(s) after later edits. See <a href="{{ url_for('admin.generations_detail', gen_id=gen.id) }}">the run page</a>.</p></div>
+  {% endif %}
+
+  <form class="filters tt-filters" method="get" role="search" data-autosubmit>
+    <select name="run" aria-label="Timetable run">
+      {% for r in runs %}<option value="{{ r.id }}" {{ 'selected' if r.id == gen.id }}>Run #{{ r.id }} ({{ r.generated_at.strftime('%d %b %H:%M') }})</option>{% endfor %}
+    </select>
+    <select name="section" aria-label="Section"><option value="">All sections</option>
+      {% for s in sections %}<option value="{{ s.id }}" {{ 'selected' if selected.section == s.id }}>{{ s.label }}</option>{% endfor %}</select>
+    <select name="teacher" aria-label="Teacher"><option value="">All teachers</option>
+      {% for t in teachers %}<option value="{{ t.id }}" {{ 'selected' if selected.teacher == t.id }}>{{ t.name }}</option>{% endfor %}</select>
+    <select name="room" aria-label="Room"><option value="">All rooms</option>
+      {% for r in rooms %}<option value="{{ r.id }}" {{ 'selected' if selected.room == r.id }}>{{ r.room_number }}</option>{% endfor %}</select>
+    <select name="department" aria-label="Department"><option value="">All departments</option>
+      {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if selected.department == d.id }}>{{ d.code }}</option>{% endfor %}</select>
+    <select name="semester" aria-label="Semester"><option value="">All semesters</option>
+      {% for n in semesters %}<option value="{{ n }}" {{ 'selected' if selected.semester == n }}>Semester {{ n }}</option>{% endfor %}</select>
+    <input type="search" name="q" value="{{ selected.q }}" placeholder="Search course, teacher, room" aria-label="Search">
+    <button class="btn btn-ghost btn-sm" type="submit">Apply</button>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.timetable', run=gen.id, section='', q='') }}">Show all</a>
+  </form>
+
+  <div class="toolbar tt-toolbar">
+    <div>
+      <span class="muted">Showing {{ shown }} of {{ total }} classes.</span>
+      {{ legend(legend_items) }}
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="tt-edit-toggle" aria-pressed="false">
+        <i data-lucide="move"></i> <span>Move classes</span></button>
+      <button type="button" class="btn btn-ghost btn-sm" data-print><i data-lucide="printer"></i> Print</button>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.exports_download', kind=export[0], id=export[1], run=gen.id) }}">
+        <i data-lucide="download"></i> Export {{ {'university': 'whole university', 'section': 'this section', 'teacher': 'this teacher', 'room': 'this room', 'department': 'this department'}[export[0]] }} to Excel</a>
+    </div>
+  </div>
+
+  <p class="muted tt-edit-hint" id="tt-edit-hint" hidden>
+    <i data-lucide="info"></i> Drag a class onto another time. Slots it can move to without breaking a
+    scheduling rule light up green as you drag; slots that would clash light up red and refuse the drop.
+  </p>
+  <div class="tt-edit-status" id="tt-edit-status" role="status" aria-live="polite" hidden></div>
+
+  <div class="card glass tt-card-wrap">
+    {% if shown == 0 %}<p class="muted">No classes match these filters.</p>{% endif %}
+    {{ tt_grid(grid, show_section=not selected.section, editable=true) }}
+  </div>
+
+  {# Data for static/js/timetable_editor.js: every entry in this run (not just the filtered
+     ones shown above) plus each teacher's availability, so conflicts can be checked instantly
+     in the browser as a class is dragged, before anything is sent to the server. #}
+  <script id="tt-editor-data" type="application/json">{{ editor_data|safe }}</script>
+  <input type="hidden" id="tt-csrf-token" value="{{ csrf_token() }}">
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/timetable_editor.js') }}" defer></script>
+{% endblock %}

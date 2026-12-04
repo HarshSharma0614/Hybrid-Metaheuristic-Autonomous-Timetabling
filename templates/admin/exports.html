@@ -1,0 +1,49 @@
+{% extends "app_base.html" %}
+{% block title %}Export Excel - {{ app_name }}{% endblock %}
+{% block page_title %}Export to Excel{% endblock %}
+
+{% block content %}
+{% if not gen %}
+  <div class="card glass empty-state"><h3>Nothing to export yet</h3>
+    <p class="muted">Generate a timetable first.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.generate') }}">Generate timetable</a></div>
+{% else %}
+  <p class="muted page-help">Each file has an Overview sheet (which run, how good it is), a filterable list of classes, and colour-coded weekly grids.</p>
+  <form class="filters" method="get" data-autosubmit>
+    <select name="run" aria-label="Timetable run">
+      {% for r in runs %}<option value="{{ r.id }}" {{ 'selected' if r.id == gen.id }}>Run #{{ r.id }} ({{ r.generated_at.strftime('%d %b %Y %H:%M') }}, penalty {{ '%g'|format(r.soft_constraint_score) if r.soft_constraint_score is not none else '-' }})</option>{% endfor %}
+    </select>
+    <noscript><button class="btn btn-ghost btn-sm" type="submit">Use this run</button></noscript>
+  </form>
+  {% if gen.hard_constraint_violations %}
+    <div class="banner" role="alert"><i data-lucide="triangle-alert"></i><p>This run no longer passes every hard rule. Exported clashes are highlighted red. Consider generating a new timetable first.</p></div>
+  {% endif %}
+
+  <div class="export-grid">
+    <section class="card glass">
+      <h3><i data-lucide="building"></i> Whole university</h3>
+      <p class="muted">Every section, plus one list of all classes.</p>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.exports_download', kind='university', run=gen.id) }}">Download</a>
+    </section>
+    {% for kind, title, icon, items, label_attr in [
+      ('department', 'Department', 'building-2', departments, 'name'),
+      ('teacher', 'Teacher', 'users', teachers, 'name'),
+      ('room', 'Classroom', 'door-open', rooms, 'room_number'),
+      ('section', 'Student section', 'graduation-cap', sections, 'label')] %}
+      <section class="card glass">
+        <h3><i data-lucide="{{ icon }}"></i> {{ title }}</h3>
+        {% if items %}
+          <form method="get" action="{{ url_for('admin.exports_download') }}">
+            <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="run" value="{{ gen.id }}">
+            <div class="field"><label for="x-{{ kind }}" class="sr-only">{{ title }}</label>
+              <select id="x-{{ kind }}" name="id">
+                {% for item in items %}<option value="{{ item.id }}">{{ item[label_attr] if label_attr != 'label' else item.label }}</option>{% endfor %}
+              </select></div>
+            <button class="btn btn-primary btn-sm" type="submit">Download</button>
+          </form>
+        {% else %}<p class="muted">None yet.</p>{% endif %}
+      </section>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

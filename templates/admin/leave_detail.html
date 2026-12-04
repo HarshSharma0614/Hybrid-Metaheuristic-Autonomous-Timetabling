@@ -1,0 +1,35 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import status_pill, avatar %}
+{% block title %}Leave request - {{ app_name }}{% endblock %}
+{% block page_title %}Leave request{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.leaves_list') }}">&larr; All leave requests</a></p>
+<div class="card glass">
+  <div class="profile-head">{{ avatar(leave.teacher, 72) }}<div><h2>{{ leave.teacher.name }} {{ status_pill(leave.status) }}</h2>
+    <p>{{ leave.leave_type }}: {{ leave.start_date.strftime('%a %d %b') }} to {{ leave.end_date.strftime('%a %d %b %Y') }} ({{ leave.days }} day(s))</p></div></div>
+  <p>{{ leave.reason }}</p>
+  {% if leave.document_filename %}<p><a class="btn btn-ghost btn-sm" href="{{ url_for('media.leave_document', leave_id=leave.id) }}"><i data-lucide="paperclip"></i> {{ leave.document_original_name }}</a></p>{% endif %}
+  {% if leave.admin_note %}<p class="muted">Admin note: {{ leave.admin_note }}</p>{% endif %}
+  {% if leave.status == 'pending' %}
+    <form method="post" action="{{ url_for('admin.leaves_decide', leave_id=leave.id) }}" class="decide-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="note">Note to the teacher <span class="muted">(optional)</span></label><input id="note" name="note" maxlength="500"></div>
+      <button class="btn btn-primary" name="decision" value="approve">Approve</button>
+      <button class="btn btn-danger" name="decision" value="reject">Reject</button>
+    </form>
+  {% endif %}
+</div>
+<h3>Classes affected ({{ impact|length }})</h3>
+<p class="muted">Every class of {{ leave.teacher.name }} that falls inside these dates{% if leave.status == 'pending' %} - they only need cover once the leave is approved{% endif %}.</p>
+<div class="card glass table-card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Date</th><th>Time</th><th>Class</th><th>Section</th><th>Room</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for s in impact %}<tr class="{{ 'row-off' if not s.active }}">
+    <td>{{ s.date.strftime('%a %d %b') }}</td><td>{{ s.time_label }}</td><td>{{ s.course_code }} {{ s.course_name }}</td><td>{{ s.section_label }}</td><td>{{ s.room_number }}</td>
+    <td>{{ s.status_label }}{% if s.status == 'substituted' %}: {{ s.teacher_name }}{% endif %}{% if s.needs_cover %} <span class="pill pill-warn">Needs cover</span>{% endif %}</td>
+    <td class="col-actions">{% if leave.status == 'approved' and s.active and s.date >= today %}
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.substitutes_find', entry_id=s.entry_id, date=s.date.isoformat()) }}">Find substitute</a>
+      <form method="post" action="{{ url_for('admin.classes_cancel') }}" data-confirm="Cancel this class and notify students?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="entry_id" value="{{ s.entry_id }}"><input type="hidden" name="date" value="{{ s.date.isoformat() }}"><input type="hidden" name="reason" value="Teacher on approved leave"><input type="hidden" name="next" value="{{ url_for('admin.leaves_detail', leave_id=leave.id) }}">
+        <button class="btn btn-ghost btn-sm">Cancel class</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No classes fall inside this period.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

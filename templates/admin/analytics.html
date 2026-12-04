@@ -1,0 +1,106 @@
+{% extends "app_base.html" %}
+{% block title %}Analytics - {{ app_name }}{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+
+{% block content %}
+{% if total_runs == 0 %}
+  <div class="card glass empty-state"><h3>No data to analyse yet</h3>
+    <p class="muted">Charts are built from your generated timetables. Generate one first.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.generate') }}">Generate timetable</a></div>
+{% else %}
+  <p class="muted page-help">Every chart is drawn from data stored in your database: the classes of the chosen timetable, and the saved reports of every run.
+    Each chart has its numbers underneath ("Show the numbers"), so it also works without the chart library.</p>
+
+  {% if gen %}
+  <form class="filters" method="get" data-autosubmit>
+    <select name="run" aria-label="Timetable run">
+      {% for r in runs %}<option value="{{ r.id }}" {{ 'selected' if r.id == gen.id }}>Run #{{ r.id }} ({{ r.generated_at.strftime('%d %b %Y %H:%M') }})</option>{% endfor %}
+    </select>
+  </form>
+  {% endif %}
+
+  <p id="charts-missing" class="banner" hidden><i data-lucide="wifi-off"></i><span>The chart library could not be loaded (it needs an internet connection), so only the tables are shown.</span></p>
+
+  {% macro chart_card(id, title, note='') %}
+    <section class="card glass chart-card" aria-labelledby="t-{{ id }}">
+      <h3 id="t-{{ id }}">{{ title }}</h3>
+      {% if note %}<p class="muted chart-note">{{ note }}</p>{% endif %}
+      <div class="chart-box"><canvas id="{{ id }}" role="img" aria-label="{{ title }}"></canvas></div>
+      <details><summary>Show the numbers</summary>{{ caller() }}</details>
+    </section>
+  {% endmacro %}
+
+  <div class="chart-grid">
+    {% if gen and data.has_timetable %}
+      {% call chart_card('chart-rooms', 'Room utilisation', 'Share of the week\'s ' ~ data.slot_count ~ ' time slots in which each room is used.') %}
+        <table class="table"><thead><tr><th>Room</th><th>Classes</th><th>Used</th></tr></thead><tbody>
+          {% for r in data.rooms %}<tr><td>{{ r.label }}</td><td>{{ r.classes }}</td><td>{{ r.percent }}%</td></tr>{% endfor %}</tbody></table>
+      {% endcall %}
+      {% if data.heatmap %}
+        <section class="card glass chart-card heatmap-card" aria-labelledby="t-heatmap">
+          <h3 id="t-heatmap">Occupancy heatmap</h3>
+          <p class="muted chart-note">Share of your {{ data.heatmap.room_total }} in-service rooms (and {{ data.heatmap.teacher_total }} teachers) busy in each slot. Darker means busier - a quick way to spot dead periods or overloaded ones.</p>
+          <div class="heatmap-toggle" role="tablist">
+            <button type="button" class="heatmap-tab active" data-heatmap-view="room_pct" role="tab" aria-selected="true">Rooms</button>
+            <button type="button" class="heatmap-tab" data-heatmap-view="teacher_pct" role="tab" aria-selected="false">Teachers</button>
+          </div>
+          <div class="heatmap-grid-wrap">
+            <table class="heatmap-grid" id="heatmap-grid">
+              <thead><tr><th></th>{% for d in data.heatmap.days %}<th>{{ d[:3] }}</th>{% endfor %}</tr></thead>
+              <tbody>
+                {% for row in data.heatmap.rows %}
+                  <tr><th>{{ row.label }}</th>
+                    {% for cell in row.cells %}
+                      <td class="heatmap-cell" data-room="{{ cell.room_pct }}" data-teacher="{{ cell.teacher_pct }}"
+                          style="--pct: {{ cell.room_pct }}"
+                          title="{{ cell.day }} {{ row.label }} - {{ cell.classes }} class{{ '' if cell.classes == 1 else 'es' }}, {{ cell.room_pct }}% of rooms busy">
+                        <span>{{ cell.room_pct }}%</span>
+                      </td>
+                    {% endfor %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+      {% call chart_card('chart-teachers', 'Teacher workload', 'Classes each teacher has per week.') %}
+        <table class="table"><thead><tr><th>Teacher</th><th>Classes per week</th></tr></thead><tbody>
+          {% for t in data.teachers %}<tr><td>{{ t.label }}</td><td>{{ t.classes }}</td></tr>{% endfor %}</tbody></table>
+      {% endcall %}
+      {% call chart_card('chart-departments', 'Course distribution', 'Classes per week by department.') %}
+        <table class="table"><thead><tr><th>Department</th><th>Classes per week</th></tr></thead><tbody>
+          {% for d in data.departments %}<tr><td>{{ d.label }}</td><td>{{ d.classes }}</td></tr>{% endfor %}</tbody></table>
+      {% endcall %}
+      {% call chart_card('chart-days', 'Classes per day') %}
+        <table class="table"><thead><tr><th>Day</th><th>Classes</th></tr></thead><tbody>
+          {% for d in data.days %}<tr><td>{{ d.label }}</td><td>{{ d.classes }}</td></tr>{% endfor %}</tbody></table>
+      {% endcall %}
+      {% if data.penalties %}
+        {% call chart_card('chart-penalties', 'Soft-constraint penalty breakdown', 'Weighted penalty of each soft constraint, before and after optimisation (lower is better).') %}
+          <table class="table"><thead><tr><th>Constraint</th><th>Before</th><th>After</th></tr></thead><tbody>
+            {% for p in data.penalties %}<tr><td>{{ p.label }}</td><td>{{ '%g'|format(p.before) }}</td><td>{{ '%g'|format(p.after) }}</td></tr>{% endfor %}</tbody></table>
+        {% endcall %}
+      {% endif %}
+    {% endif %}
+    {% call chart_card('chart-timings', 'Solver execution time', 'Seconds per run, split into CP-SAT, Simulated Annealing and everything else.') %}
+      <table class="table"><thead><tr><th>Run</th><th>CP-SAT</th><th>Annealing</th><th>Other</th><th>Total</th></tr></thead><tbody>
+        {% for t in data.timings %}<tr><td>{{ t.label }}</td><td>{{ t.cpsat }}</td><td>{{ t.annealing }}</td><td>{{ t.other }}</td><td>{{ t.total }}</td></tr>{% endfor %}</tbody></table>
+    {% endcall %}
+    {% call chart_card('chart-history', 'Timetable generation history', 'Soft penalty of every completed run, oldest first. Runs that were impossible or failed have no score.') %}
+      <p>{% for status, n in data.status_counts.items() %}<span class="pill pill-muted">{{ status|capitalize }}: {{ n }}</span> {% endfor %}</p>
+      <table class="table"><thead><tr><th>Run</th><th>When (UTC)</th><th>Result</th><th>Soft penalty</th></tr></thead><tbody>
+        {% for h in data.history %}<tr><td>{{ h.label }}</td><td>{{ h.when }}</td><td>{{ h.status|capitalize }}</td><td>{{ '%g'|format(h.score) if h.score is not none else '-' }}</td></tr>{% endfor %}</tbody></table>
+    {% endcall %}
+  </div>
+
+  <script type="application/json" id="analytics-data">{{ data|tojson }}</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% if total_runs %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <script src="{{ url_for('static', filename='js/analytics.js') }}" defer></script>
+  {% endif %}
+{% endblock %}

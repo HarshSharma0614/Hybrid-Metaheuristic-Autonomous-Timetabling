@@ -1,0 +1,40 @@
+{% extends "app_base.html" %}
+{% block title %}Campus manager - {{ app_name }}{% endblock %}
+{% block page_title %}Campus manager{% endblock %}
+{% block content %}
+<p class="muted page-help">Move rooms between buildings and floors and edit the walkways. Changes appear immediately on the <a href="{{ url_for('campus.index') }}">Campus map</a>. Add or edit the buildings themselves under <a href="{{ url_for('admin.buildings_list') }}">Buildings</a>.</p>
+<div class="toolbar"><form class="filters" method="get"><select name="b" aria-label="Building" onchange="this.form.submit()">{% for b in buildings %}<option value="{{ b.id }}" {{ 'selected' if selected and selected.id == b.id }}>{{ b.name }}</option>{% endfor %}</select><noscript><button class="btn btn-ghost btn-sm">Show</button></noscript></form>
+  {% if selected %}<div class="toolbar-actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.buildings_edit', item_id=selected.id) }}">Edit building</a></div>{% endif %}</div>
+{% if selected %}
+<div class="floors">
+  {% for f, rooms in floors.items() %}
+    <section class="card glass floor-card"><h3>{{ 'Ground floor' if f == 0 else 'Floor ' ~ f }} <small class="muted">{{ rooms|length }} room(s)</small></h3>
+      {% for r in rooms %}
+        <form method="post" class="room-row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="move_room"><input type="hidden" name="room_id" value="{{ r.id }}"><input type="hidden" name="b" value="{{ selected.id }}">
+          <b>{{ r.room_number }}</b><span class="muted">{{ r.capacity }} seats &middot; {{ r.room_type }}</span>
+          <select name="building_id" aria-label="Building">{% for b in buildings %}<option value="{{ b.id }}" {{ 'selected' if b.id == selected.id }}>{{ b.code }}</option>{% endfor %}</select>
+          <input type="number" name="floor" value="{{ r.floor }}" min="0" max="11" aria-label="Floor" class="narrow">
+          <button class="btn btn-ghost btn-sm">Move</button></form>
+      {% else %}<p class="muted">No rooms.</p>{% endfor %}
+    </section>
+  {% endfor %}
+</div>
+{% endif %}
+{% if unplaced %}
+<h3>Rooms not on the map ({{ unplaced|length }})</h3>
+<div class="card glass">{% for r in unplaced %}
+  <form method="post" class="room-row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="move_room"><input type="hidden" name="room_id" value="{{ r.id }}">
+    <b>{{ r.room_number }}</b><span class="muted">{{ r.building }}</span>
+    <select name="building_id" aria-label="Building">{% for b in buildings %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+    <input type="number" name="floor" value="0" min="0" max="11" aria-label="Floor" class="narrow"><button class="btn btn-primary btn-sm">Place</button></form>{% endfor %}</div>
+{% endif %}
+<h3>Walkways</h3>
+<div class="card glass">
+  <form method="post" class="room-row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_path">
+    <select name="from_id" aria-label="From">{% for b in buildings %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select><span>&harr;</span>
+    <select name="to_id" aria-label="To">{% for b in buildings %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select><button class="btn btn-primary btn-sm">Connect</button></form>
+  <div class="chips">{% for p in paths %}
+    <form method="post" class="chip-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete_path"><input type="hidden" name="path_id" value="{{ p.id }}">
+      <span class="chip">{{ p.from_building.code }} &harr; {{ p.to_building.code }} <button class="chip-x" aria-label="Remove walkway">&times;</button></span></form>{% endfor %}</div>
+</div>
+{% endblock %}

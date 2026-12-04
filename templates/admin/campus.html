@@ -1,0 +1,43 @@
+{% extends "app_base.html" %}
+{% block title %}Campus view - {{ app_name }}{% endblock %}
+{% block page_title %}Campus View{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Real-time room status, built from your published timetable. Utilisation is the
+  share of the week's time slots each room is used for.</p>
+
+{% if not has_timetable %}
+  <p class="banner"><i data-lucide="info"></i><span>No timetable is published yet, so utilisation shows as 0% for every room.</span></p>
+{% endif %}
+
+{% if not buildings %}
+  <div class="card glass empty-state"><h3>No classrooms yet</h3>
+    <p class="muted">Add classrooms to see them here.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.classrooms_new') }}">Add a classroom</a></div>
+{% else %}
+  <div class="campus-grid">
+    {% for building, rooms in buildings.items() %}
+      <section class="building-group">
+        <h3><i data-lucide="building-2"></i> {{ building }}</h3>
+        <div class="room-grid">
+          {% for r in rooms %}
+            <div class="room-tile glass">
+              <div class="room-top">
+                <strong>{{ r.number }}</strong>
+                <span class="room-status status-{{ r.status_key }}">{{ r.status_label }}</span>
+              </div>
+              <p class="muted" style="margin:0.4rem 0 0;font-size:0.86rem">{{ r.type|capitalize }} &middot; {{ r.capacity }} seats</p>
+              {% if r.current %}
+                <p class="note" style="margin-top:0.5rem"><i data-lucide="play-circle"></i>
+                  Now: {{ r.current.course_code }} ({{ r.current.section_label }})</p>
+              {% endif %}
+              <div class="room-bar" aria-hidden="true"><span style="width:{{ r.percent }}%"></span></div>
+              <p class="muted" style="margin:0.3rem 0 0;font-size:0.8rem">{{ r.percent }}% of the week used</p>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

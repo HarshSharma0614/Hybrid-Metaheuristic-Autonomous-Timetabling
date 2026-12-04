@@ -1,0 +1,74 @@
+{% extends "app_base.html" %}
+{% block title %}{{ res.plural|capitalize }} - {{ app_name }}{% endblock %}
+{% block page_title %}{{ res.plural|capitalize }}{% endblock %}
+
+{% block content %}
+{% if res.intro %}<p class="muted page-help">{{ res.intro }}</p>{% endif %}
+
+<div class="toolbar">
+  <form class="filters" method="get" role="search">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search {{ res.plural }}" aria-label="Search {{ res.plural }}">
+    {% for f in filter_fields %}
+      <select name="{{ f.name }}" aria-label="{{ f.label }}">
+        <option value="">{{ f.label }}</option>
+        {% for o in f.options %}
+          <option value="{{ o.value }}" {{ 'selected' if filters[f.name]|string == o.value|string }}>{{ o.label }}</option>
+        {% endfor %}
+      </select>
+    {% endfor %}
+    <button class="btn btn-ghost btn-sm" type="submit">Filter</button>
+    {% if filtering %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.' ~ res.key ~ '_list') }}">Clear</a>{% endif %}
+  </form>
+  <div class="toolbar-actions">
+    {% for label, endpoint in res.header_actions %}
+      <a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint) }}">{{ label }}</a>
+    {% endfor %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.' ~ res.key ~ '_new') }}">
+      <i data-lucide="plus"></i> Add {{ res.singular }}
+    </a>
+  </div>
+</div>
+
+<div class="card glass table-card">
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="sr-only">List of {{ res.plural }}</caption>
+        <thead>
+          <tr>
+            {% for h in res.headers %}<th scope="col">{{ h }}</th>{% endfor %}
+            <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              {% for cell in row.cells %}
+                <td>{% if cell is mapping %}<span class="pill pill-{{ cell.tone }}">{{ cell.text }}</span>{% else %}{{ cell }}{% endif %}</td>
+              {% endfor %}
+              <td class="col-actions">
+                {% if res.key == 'programs' %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.programs_detail', program_id=row.id) }}">Subjects</a>{% endif %}
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.' ~ res.key ~ '_edit', item_id=row.id) }}">Edit</a>
+                <form method="post" action="{{ url_for('admin.' ~ res.key ~ '_delete', item_id=row.id) }}"
+                      data-confirm="Delete {{ row.label }}? This cannot be undone.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Showing {{ rows|length }} of {{ total }} {{ res.plural }}.</p>
+  {% elif filtering and total %}
+    <div class="empty-state"><h3>No matches</h3><p class="muted">Nothing matches your search or filters.</p></div>
+  {% else %}
+    <div class="empty-state">
+      <h3>No {{ res.plural }} yet</h3>
+      <p class="muted">Add your first {{ res.singular }} to get started.</p>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.' ~ res.key ~ '_new') }}">Add {{ res.singular }}</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import avatar %}
+{% block title %}Substitutes - {{ app_name }}{% endblock %}
+{% block page_title %}Substitute teachers{% endblock %}
+{% block content %}
+<h3>Classes that need cover <span class="pill pill-warn">{{ needing|length }}</span></h3>
+<p class="muted">Teacher on approved leave and no substitute assigned yet (next 30 days).</p>
+<div class="card glass table-card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Date</th><th>Time</th><th>Class</th><th>Section</th><th>Teacher on leave</th><th></th></tr></thead><tbody>
+  {% for s in needing %}<tr><td>{{ s.date.strftime('%a %d %b') }}</td><td>{{ s.time_label }}</td><td>{{ s.course_code }} {{ s.course_name }}</td><td>{{ s.section_label }}</td><td>{{ s.original_teacher_name }}</td>
+    <td class="col-actions"><a class="btn btn-primary btn-sm" href="{{ url_for('admin.substitutes_find', entry_id=s.entry_id, date=s.date.isoformat()) }}">Find substitute</a></td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Nothing needs cover right now.</td></tr>{% endfor %}</tbody></table></div></div>
+
+<h3>Substitute requests from teachers <span class="pill pill-warn">{{ pending_requests|length }}</span></h3>
+<div class="card glass table-card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Teacher</th><th>Class</th><th>Reason</th><th></th></tr></thead><tbody>
+  {% for r in pending_requests %}<tr><td>{{ r.teacher.name }}</td><td>{{ r.course.code }} {{ r.course.name }}<br><small class="muted">{{ r.section.label }} &middot; {{ r.class_date.strftime('%a %d %b') }}</small></td><td>{{ r.reason }}</td>
+    <td class="col-actions">{% if r.class_key in entry_ids %}<a class="btn btn-primary btn-sm" href="{{ url_for('admin.substitutes_find', entry_id=entry_ids[r.class_key], date=r.class_date.isoformat(), request_id=r.id) }}">Find substitute</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">No pending requests.</td></tr>{% endfor %}</tbody></table></div></div>
+
+<h3>Upcoming substitute assignments</h3>
+<div class="card glass table-card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Date</th><th>Class</th><th>Section</th><th>Original</th><th>Substitute</th><th></th></tr></thead><tbody>
+  {% for a in assignments %}<tr><td>{{ a.class_date.strftime('%a %d %b') }} {{ a.timeslot.start_time.strftime('%H:%M') }}</td><td>{{ a.course.code }} {{ a.course.name }}</td><td>{{ a.section.label }}</td>
+    <td>{{ a.original_teacher.name }}</td><td>{{ avatar(a.substitute_teacher, 28) }} {{ a.substitute_teacher.name }}</td>
+    <td class="col-actions"><form method="post" action="{{ url_for('admin.substitutes_remove', assignment_id=a.id) }}" data-confirm="Remove this substitute?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm">Remove</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No upcoming assignments.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

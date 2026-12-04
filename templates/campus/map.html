@@ -1,0 +1,41 @@
+{% extends "app_base.html" %}
+{% block title %}Campus map - {{ app_name }}{% endblock %}
+{% block page_title %}Campus map{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">{% endblock %}
+{% block content %}
+<div class="cm" id="cm" data-api="{{ url_for('campus.api_data') }}" data-search="{{ url_for('campus.api_search') }}"
+     data-mine="{{ url_for('campus.api_mine') }}" data-route="{{ url_for('campus.api_route') }}" data-now="{{ now }}" data-role="{{ role }}">
+  <div class="cm-stage" id="cm-stage">
+    <canvas id="cm-canvas" aria-label="Interactive 3D campus map" role="img"></canvas>
+    <svg id="cm-plan" hidden aria-label="2D campus map"></svg>
+    <div class="cm-zoom" id="cm-zoom" hidden><button type="button" id="cm-zin" aria-label="Zoom in">+</button><button type="button" id="cm-zout" aria-label="Zoom out">&minus;</button><button type="button" id="cm-zfit" aria-label="Fit map">&#9635;</button></div>
+    <div id="cm-geo" hidden></div>
+    <div class="cm-fallback" id="cm-fallback"><p>3D view is not available in this browser. Use the 2D plan instead.</p></div>
+    <div class="cm-toolbar">
+      <div class="cm-search"><i data-lucide="search"></i>
+        <input id="cm-q" type="search" placeholder="Search subject, teacher or classroom..." autocomplete="off" aria-label="Search the campus">
+        <ul class="cm-results" id="cm-results" hidden></ul></div>
+      <div class="cm-seg" role="group" aria-label="Map view">
+        <button type="button" data-view="3d" class="on">3D</button><button type="button" data-view="plan">2D map</button><button type="button" data-view="geo" id="cm-geo-btn" hidden>Street map</button></div>
+      <div class="cm-seg" role="group" aria-label="Camera"><button type="button" id="cm-reset">Reset view</button><button type="button" id="cm-spin">Auto-rotate</button></div>
+    </div>
+    <div class="cm-tip" id="cm-tip"></div>
+    <div class="cm-legend"><span><i class="dot dot-free"></i>Free</span><span><i class="dot dot-busy"></i>Class in session</span><span><i class="dot dot-closed"></i>Out of service</span><span><i class="dot dot-stu"></i>Students</span><span><i class="dot dot-tea"></i>Teachers</span></div>
+    <div class="cm-hint" id="cm-hint">Drag to rotate &middot; scroll to zoom &middot; right-drag to pan &middot; click a building or room pin</div>
+  </div>
+  <aside class="cm-side">
+    <section class="card glass cm-panel"><h3>Time</h3>
+      <div class="cm-time"><input type="datetime-local" id="cm-at" value="{{ now }}" aria-label="Show campus at this time"><button class="btn btn-ghost btn-sm" id="cm-now" type="button">Now</button></div>
+      <p class="muted"><small id="cm-status">Loading campus...</small></p></section>
+    <section class="card glass cm-panel" id="cm-info"><h3>Buildings</h3><div class="cm-rooms" id="cm-blist"></div></section>
+    <section class="card glass cm-panel"><h3>Find my classroom</h3>
+      <div class="mine-list" id="cm-mine"><span class="muted">Loading your classes...</span></div></section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/OrbitControls.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/campus_map.js') }}"></script>
+{% endblock %}

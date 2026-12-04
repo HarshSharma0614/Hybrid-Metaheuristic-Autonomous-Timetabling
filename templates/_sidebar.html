@@ -1,0 +1,108 @@
+{#
+  Sidebar navigation. Each item is (icon, label, endpoint, phase).
+  Items with an endpoint are live links. Items without one are features that
+  arrive in a later phase; they are shown greyed out with the phase number
+  so nothing looks clickable when it does nothing.
+#}
+{% if current_user.role == 'admin' %}
+  {% set items = [
+    ("group", "Overview", none, none),
+    ("layout-dashboard", "Dashboard", "admin.dashboard", none),
+    ("bell", "Notifications", "notify.history", none),
+    ("group", "University", none, none),
+    ("users-round", "Faculty", "admin.faculty_list", none),
+    ("graduation-cap", "Programs", "admin.programs_list", none),
+    ("calendar-off", "Leave requests", "admin.leaves_list", none),
+    ("calendar-clock", "Class changes", "admin.changes_list", none),
+    ("user-round-check", "Substitutes", "admin.substitutes_list", none),
+    ("map", "Campus map", "campus.index", none),
+    ("building", "Buildings", "admin.buildings_list", none),
+    ("map-pin", "Campus manager", "admin.campus_manager", none),
+    ("group", "Timetable engine", none, none),
+    ("building-2", "Departments", "admin.departments_list", none),
+    ("book-open", "Courses", "admin.courses_list", none),
+    ("users", "Teachers", "admin.teachers_list", none),
+    ("door-open", "Classrooms", "admin.classrooms_list", none),
+    ("clock", "Time slots", "admin.timeslots_list", none),
+    ("graduation-cap", "Sections", "admin.sections_list", none),
+    ("upload", "Import data", "admin.import_home", none),
+    ("wand-sparkles", "Generate timetable", "admin.generate", none),
+    ("history", "Run history", "admin.generations_list", none),
+    ("calendar-days", "Timetable preview", "admin.timetable", none),
+    ("file-spreadsheet", "Export Excel", "admin.exports", none),
+    ("sliders-horizontal", "Constraint settings", "admin.constraints", none),
+    ("chart-column", "Analytics", "admin.analytics", none),
+    ("sparkles", "AI Assistant", "admin.ai_assistant_home", none),
+    ("git-branch", "What-If Simulator", "admin.whatif_home", none),
+    ("layout-grid", "Room utilisation", "admin.campus_view", none),
+    ("group", "Administration", none, none),
+    ("repeat", "Swap requests", "admin.swap_requests_list", none),
+    ("clipboard-check", "Attendance", "admin.attendance", none),
+    ("user-cog", "User management", "admin.users_list", none),
+    ("history", "Audit log", "admin.audit_log", none)
+  ] %}
+{% elif current_user.role == 'teacher' %}
+  {% set items = [
+    ("layout-dashboard", "Dashboard", "teacher.dashboard", none),
+    ("calendar-days", "My timetable", "teacher.timetable", none),
+    ("calendar-off", "Leave", "teacher.leave", none),
+    ("calendar-clock", "Cancel / postpone", "teacher.changes", none),
+    ("map", "Campus map", "campus.index", none),
+    ("bell", "Notifications", "notify.history", none),
+    ("user-round", "My profile", "teacher.profile", none)
+  ] %}
+{% else %}
+  {% set items = [
+    ("layout-dashboard", "Dashboard", "student.dashboard", none),
+    ("calendar-days", "My timetable", "student.timetable", none),
+    ("calendar-range", "This week", "student.week", none),
+    ("search", "Search courses", "student.courses", none),
+    ("users-round", "My teachers", "student.faculty", none),
+    ("map", "Campus map", "campus.index", none),
+    ("bell", "Notifications", "notify.history", none),
+    ("alarm-clock", "Class reminders", "student.notifications", none),
+    ("clipboard-check", "Attendance", "student.attendance", none),
+    ("repeat", "Swap section", "student.swap_request", none),
+    ("user-round", "My profile", "student.profile", none)
+  ] %}
+{% endif %}
+
+<aside class="sidebar" id="sidebar" aria-label="Sidebar">
+  <a class="brand" href="{{ url_for('main.index') }}">
+    <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" width="36" height="36">
+    {{ app_name }}
+  </a>
+  <div class="sidebar-role">{{ {'admin': 'Administrator', 'teacher': 'Teacher'}.get(current_user.role, 'Student') }} workspace</div>
+
+  {# A page is "active" when we are on it or on its add/edit form #}
+{% macro is_active(endpoint) -%}
+  {%- set prefix = endpoint.rsplit('_', 1)[0] if (endpoint.endswith('_list') or endpoint.endswith('_home')) else endpoint -%}
+  {{- 'x' if request.endpoint and (request.endpoint == endpoint or ((endpoint.endswith('_list') or endpoint.endswith('_home')) and request.endpoint.startswith(prefix + '_'))) -}}
+{%- endmacro %}
+
+  {% for icon, label, endpoint, phase in items %}
+    {% if icon == 'group' %}
+      <div class="nav-group-label">{{ label }}</div>
+    {% elif endpoint %}
+      <a class="nav-item {{ 'active' if is_active(endpoint) }}" href="{{ url_for(endpoint) }}"
+         {{ 'aria-current=page' if is_active(endpoint) }}>
+        <i data-lucide="{{ icon }}"></i>{{ label }}
+      </a>
+    {% else %}
+      <span class="nav-item disabled" aria-disabled="true">
+        <i data-lucide="{{ icon }}"></i>{{ label }}<span class="badge">{{ phase }}</span>
+      </span>
+    {% endif %}
+  {% endfor %}
+
+  <div class="nav-group-label">Account</div>
+  <a class="nav-item {{ 'active' if request.endpoint == 'auth.change_password' }}" href="{{ url_for('auth.change_password') }}">
+    <i data-lucide="key-round"></i>Change password
+  </a>
+
+  <span class="sidebar-spacer"></span>
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="nav-item"><i data-lucide="log-out"></i>Sign out</button>
+  </form>
+</aside>

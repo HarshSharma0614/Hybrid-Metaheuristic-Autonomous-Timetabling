@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% block title %}{{ program.name }} - {{ app_name }}{% endblock %}
+{% block page_title %}{{ program.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.programs_list') }}">&larr; All programs</a></p>
+<div class="card glass"><p><b>{{ program.code }}</b> &middot; {{ program.degree }} &middot; {{ program.duration_semesters }} semesters &middot; {{ program.department.name }}</p>
+  <p class="muted">{{ program.description }}</p>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.programs_edit', item_id=program.id) }}">Edit programme</a>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('admin.courses_new') }}"><i data-lucide="plus"></i> Add subject</a></div>
+{% for sem, courses in by_semester.items() %}
+  <h3>Semester {{ sem }} <small class="muted">({{ sections|selectattr('semester', 'equalto', sem)|map(attribute='name')|join(', ') or 'no sections' }})</small></h3>
+  <div class="card glass table-card"><div class="table-wrap"><table class="table">
+    <thead><tr><th>Code</th><th>Subject</th><th>Teacher</th><th>Per week</th><th>Room</th><th></th></tr></thead><tbody>
+    {% for c in courses %}<tr><td>{{ c.code }}</td><td>{{ c.name }}</td><td>{{ c.teacher.name if c.teacher else '-' }}</td><td>{{ c.weekly_classes }}</td><td>{{ c.room_type|capitalize }}</td>
+      <td class="col-actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.courses_edit', item_id=c.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('admin.courses_delete', item_id=c.id) }}" data-confirm="Delete subject {{ c.code }}?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger btn-sm">Delete</button></form></td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% else %}<div class="card glass empty-state"><h3>No subjects yet</h3></div>{% endfor %}
+<h3>Faculty</h3>
+<div class="chips">{% for t in teachers %}<a class="chip" href="{{ url_for('admin.faculty_detail', teacher_id=t.id) }}">{{ t.name }}</a>{% endfor %}</div>
+{% endblock %}

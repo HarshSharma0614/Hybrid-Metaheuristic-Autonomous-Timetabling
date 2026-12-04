@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import status_pill, avatar %}
+{% block title %}Leave requests - {{ app_name }}{% endblock %}
+{% block page_title %}Leave requests{% endblock %}
+{% block content %}
+<div class="u-stats">
+  <a class="u-stat" href="?status=pending"><i data-lucide="hourglass"></i><b>{{ counts.pending }}</b><span>Pending</span></a>
+  <a class="u-stat" href="?status=approved"><i data-lucide="check-circle-2"></i><b>{{ counts.approved }}</b><span>Approved</span></a>
+  <a class="u-stat" href="?status=rejected"><i data-lucide="x-circle"></i><b>{{ counts.rejected }}</b><span>Rejected</span></a>
+</div>
+<div class="toolbar"><form class="filters" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Search teacher or reason">
+  <select name="status"><option value="">All statuses</option>{% for s in ['pending','approved','rejected','cancelled'] %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s|capitalize }}</option>{% endfor %}</select>
+  <button class="btn btn-ghost btn-sm">Filter</button></form></div>
+<div class="card glass table-card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Teacher</th><th>Type</th><th>Dates</th><th>Status</th><th>Classes affected</th><th></th></tr></thead><tbody>
+  {% for l in leaves %}<tr>
+    <td>{{ avatar(l.teacher, 32) }} {{ l.teacher.name }}<br><small class="muted">{{ l.teacher.department.code }}</small></td>
+    <td>{{ l.leave_type }}</td><td>{{ l.start_date.strftime('%d %b') }} - {{ l.end_date.strftime('%d %b %Y') }} ({{ l.days }}d)</td>
+    <td>{{ status_pill(l.status) }}</td>
+    <td>{% if l.id in affected %}{{ affected[l.id] }}{% if needs_cover.get(l.id) %} <span class="pill pill-warn">{{ needs_cover[l.id] }} need cover</span>{% endif %}{% else %}-{% endif %}</td>
+    <td class="col-actions"><a class="btn btn-primary btn-sm" href="{{ url_for('admin.leaves_detail', leave_id=l.id) }}">{{ 'Review' if l.status == 'pending' else 'Open' }}</a></td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No leave requests.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

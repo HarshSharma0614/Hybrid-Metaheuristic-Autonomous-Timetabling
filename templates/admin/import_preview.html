@@ -1,0 +1,67 @@
+{% extends "app_base.html" %}
+{% block title %}Import preview - {{ app_name }}{% endblock %}
+{% block page_title %}Preview: {{ kind.label|lower }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('admin.import_home') }}">&larr; Back to import</a></p>
+
+<div class="overview-grid">
+  <div class="mini-stat glass"><b>{{ counts.create }}</b><span>Will be added</span></div>
+  <div class="mini-stat glass"><b>{{ counts['update'] }}</b><span>Will be updated</span></div>
+  <div class="mini-stat glass"><b>{{ counts.skip }}</b><span>Skipped (already exist)</span></div>
+  <div class="mini-stat glass"><b>{{ counts.error }}</b><span>Rows with errors</span></div>
+</div>
+
+{% for note in notes %}<p class="muted">{{ note }}</p>{% endfor %}
+
+{% if counts.error %}
+  <section class="card glass result-bad">
+    <h3><i data-lucide="octagon-alert"></i> Nothing will be imported until these are fixed</h3>
+    <p>Correct the file and upload it again. Row numbers match the rows in your spreadsheet (row 1 is the header).</p>
+    <ul class="core-list">
+      {% for r in problems %}<li><b>Row {{ r.row }}{% if r.label %} ({{ r.label }}){% endif %}:</b> {{ r.messages|join(' ') }}</li>{% endfor %}
+    </ul>
+    {% if counts.error > problems|length %}<p class="note">Showing the first {{ problems|length }} of {{ counts.error }} rows with errors.</p>{% endif %}
+    <form method="post" action="{{ url_for('admin.import_cancel') }}" class="form-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="kind" value="{{ kind.key }}"><input type="hidden" name="ext" value="{{ ext }}">
+      <button class="btn btn-primary" type="submit">Discard this file</button>
+    </form>
+  </section>
+{% else %}
+  <section class="card glass">
+    <p class="ok-line"><i data-lucide="circle-check"></i> No errors. {{ counts.create + counts['update'] }} row(s) will be saved.</p>
+    <div class="form-actions">
+      <form method="post" action="{{ url_for('admin.import_confirm', kind_key=kind.key) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="ext" value="{{ ext }}"><input type="hidden" name="mode" value="{{ mode }}">
+        <button class="btn btn-primary" type="submit" {{ 'disabled' if not (counts.create + counts['update']) }}>Confirm import</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.import_cancel') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="kind" value="{{ kind.key }}"><input type="hidden" name="ext" value="{{ ext }}">
+        <button class="btn btn-ghost" type="submit">Cancel</button>
+      </form>
+    </div>
+  </section>
+{% endif %}
+
+<div class="card glass table-card" style="margin-top:1rem">
+  <div class="table-wrap">
+    <table class="table">
+      <caption class="sr-only">Rows in the file</caption>
+      <thead><tr><th scope="col">Row</th><th scope="col">Item</th><th scope="col">What will happen</th><th scope="col">Notes</th></tr></thead>
+      <tbody>
+        {% for r in results %}
+          <tr>
+            <td>{{ r.row }}</td><td>{{ r.label }}</td>
+            <td><span class="pill pill-{{ {'create': 'ok', 'update': 'warn', 'skip': 'muted', 'error': 'danger'}[r.action] }}">{{ {'create': 'Add', 'update': 'Update', 'skip': 'Skip', 'error': 'Error'}[r.action] }}</span></td>
+            <td class="cell-wrap">{{ r.messages|join(' ') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if hidden %}<p class="note">{{ hidden }} more row(s) are not shown, but they are included in the counts above.</p>{% endif %}
+</div>
+{% endblock %}

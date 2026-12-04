@@ -1,0 +1,84 @@
+{% extends "app_base.html" %}
+{% block title %}Audit log - {{ app_name }}{% endblock %}
+{% block page_title %}Audit log{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Every change made through the admin pages, an import, or dragging a class to a new
+  slot on the Timetable preview - who did it, what changed and when. This page is read-only.</p>
+
+<div class="toolbar">
+  <form class="filters" method="get" role="search">
+    <input type="search" name="q" value="{{ selected.q }}" placeholder="Search who, what" aria-label="Search the audit log">
+    <select name="entity_type" aria-label="What changed">
+      <option value="">Everything</option>
+      {% for value, label in entity_options %}
+        <option value="{{ value }}" {{ 'selected' if selected.entity_type == value }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="action" aria-label="Kind of change">
+      <option value="">Any change</option>
+      {% for value, label in action_options %}
+        <option value="{{ value }}" {{ 'selected' if selected.action == value }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="source" aria-label="Where the change came from">
+      <option value="">Any source</option>
+      {% for value, label in source_options %}
+        <option value="{{ value }}" {{ 'selected' if selected.source == value }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-ghost btn-sm" type="submit">Filter</button>
+    {% if selected.entity_type or selected.action or selected.source or selected.q %}
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log') }}">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card glass table-card">
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="sr-only">Audit log entries</caption>
+        <thead>
+          <tr>
+            <th scope="col">When (UTC)</th>
+            <th scope="col">Who</th>
+            <th scope="col">Change</th>
+            <th scope="col">What</th>
+            <th scope="col">Details</th>
+            <th scope="col">Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td style="white-space:nowrap">{{ row.created_at.strftime('%d %b %Y %H:%M:%S') }}</td>
+              <td>{{ row.actor_name }}{% if row.actor_email %}<br><small class="muted">{{ row.actor_email }}</small>{% endif %}</td>
+              <td><span class="pill pill-{{ {'create': 'ok', 'update': 'warn', 'delete': 'danger', 'move': 'warn'}.get(row.action, 'muted') }}">{{ action_labels.get(row.action, row.action) }}</span></td>
+              <td>{{ entity_labels.get(row.entity_type, row.entity_type) }}<br><strong>{{ row.entity_label }}</strong></td>
+              <td class="cell-wrap">
+                {{ row.summary }}
+                {% if row.field %}<br><small class="muted">{{ row.field }}{% if row.old_value is not none or row.new_value is not none %}: {{ row.old_value or '-' }} &rarr; {{ row.new_value or '-' }}{% endif %}</small>{% endif %}
+              </td>
+              <td>{{ source_labels.get(row.source, row.source) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="toolbar" style="margin-top:1rem">
+      <p class="note" style="margin:0">Showing {{ (page - 1) * page_size + 1 }}-{{ [page * page_size, total]|min }} of {{ total }}.</p>
+      {% if pages > 1 %}
+        <div class="toolbar-actions">
+          {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', page=page-1, **selected) }}">&larr; Newer</a>{% endif %}
+          <span class="muted" style="align-self:center">Page {{ page }} of {{ pages }}</span>
+          {% if page < pages %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', page=page+1, **selected) }}">Older &rarr;</a>{% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="empty-state"><h3>No changes recorded yet</h3>
+      <p class="muted">Edits made through the admin pages will start appearing here.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

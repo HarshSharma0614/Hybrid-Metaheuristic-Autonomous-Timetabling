@@ -1,0 +1,62 @@
+{% extends "app_base.html" %}
+{% block title %}Swap requests - {{ app_name }}{% endblock %}
+{% block page_title %}Swap requests{% endblock %}
+
+{% block content %}
+<p class="muted page-help">Students ask to move into a different section of their own department and semester. Approving one updates their section immediately.</p>
+
+<div class="filters" style="margin-bottom:1rem">
+  {% for s in ['pending', 'approved', 'denied', 'cancelled'] %}
+    <a class="btn btn-sm {{ 'btn-primary' if status == s else 'btn-ghost' }}"
+       href="{{ url_for('admin.swap_requests_list', status=s) }}">{{ s|capitalize }} ({{ counts.get(s, 0) }})</a>
+  {% endfor %}
+</div>
+
+<div class="card glass table-card">
+  {% if requests %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Student</th><th>From</th><th>To</th><th>Reason</th><th>Requested</th>
+        {% if status != 'pending' %}<th>Decision</th>{% endif %}
+        <th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+        {% for r in requests %}
+          <tr>
+            <td>{{ r.student.name }}<br><span class="muted">{{ r.student.email }}</span></td>
+            <td>{{ r.from_section.label if r.from_section else '-' }}</td>
+            <td>{{ r.to_section.label }}</td>
+            <td class="cell-wrap">{{ r.reason or '-' }}</td>
+            <td>{{ r.created_at.strftime('%d %b %Y') }}</td>
+            {% if status != 'pending' %}
+              <td>
+                <span class="pill {{ 'pill-ok' if r.status == 'approved' else 'pill-danger' if r.status == 'denied' else 'pill-muted' }}">{{ r.status|capitalize }}</span>
+                {% if r.decided_by %}<br><span class="muted">by {{ r.decided_by.name }}, {{ r.decided_at.strftime('%d %b %Y') }}</span>{% endif %}
+                {% if r.admin_note %}<div class="muted">{{ r.admin_note }}</div>{% endif %}
+              </td>
+            {% endif %}
+            <td class="col-actions">
+              {% if r.status == 'pending' %}
+                <form method="post" action="{{ url_for('admin.swap_requests_decide', req_id=r.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="decision" value="approve">
+                  <button class="btn btn-primary btn-sm" type="submit">Approve</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.swap_requests_decide', req_id=r.id) }}" data-confirm="Deny this swap request?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="decision" value="deny">
+                  <button class="btn btn-ghost btn-sm" type="submit">Deny</button>
+                </form>
+              {% else %}
+                <span class="muted">-</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state"><h3>No {{ status }} requests</h3><p class="muted">Nothing here right now.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

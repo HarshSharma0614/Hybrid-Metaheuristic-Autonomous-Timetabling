@@ -1,0 +1,59 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import session_card, avatar, load_bar, status_pill %}
+{% block title %}Teacher dashboard - {{ app_name }}{% endblock %}
+{% block page_title %}Welcome, {{ teacher.name }}{% endblock %}
+{% block content %}
+<section class="card glass t-hero">
+  {{ avatar(teacher, 96) }}
+  <div class="t-hero-text">
+    <h2>{{ teacher.name }}</h2>
+    <p class="muted">{{ teacher.designation or 'Faculty' }} &middot; {{ teacher.department.name }} &middot; {{ teacher.employee_id or 'No employee ID' }}</p>
+    <p>{{ today.strftime('%A, %d %B %Y') }}
+      {% if leave_now %}<span class="pill pill-warn">On approved leave today</span>{% endif %}</p>
+  </div>
+  <div class="t-hero-load">
+    <span><b>{{ stats.hours }}</b> of {{ stats.max_hours }} weekly hours</span>
+    {{ load_bar(stats.hours, stats.max_hours) }}
+    <small class="muted">{{ stats.classes }} classes &middot; {{ stats.subjects }} subjects &middot; {{ stats.sections }} sections</small>
+  </div>
+</section>
+
+<div class="u-stats">
+  <a class="u-stat" href="{{ url_for('teacher.timetable', view='day') }}"><i data-lucide="sun"></i><b>{{ today_sessions|selectattr('active')|list|length }}</b><span>Classes today</span></a>
+  <a class="u-stat" href="{{ url_for('teacher.leave') }}"><i data-lucide="calendar-off"></i><b>{{ stats.pending_leaves }}</b><span>Pending leave</span></a>
+  <a class="u-stat" href="{{ url_for('teacher.changes') }}"><i data-lucide="calendar-clock"></i><b>{{ stats.pending_changes }}</b><span>Pending requests</span></a>
+  <a class="u-stat" href="{{ url_for('teacher.timetable', view='upcoming') }}"><i data-lucide="user-round-check"></i><b>{{ cover_duties|length }}</b><span>Cover duties</span></a>
+</div>
+
+<div class="u-two">
+  <section>
+    <h3>Today</h3>
+    {% if today_sessions %}<div class="sess-grid">{% for s in today_sessions %}{{ session_card(s, programs, teacher.id) }}{% endfor %}</div>
+    {% else %}<div class="card glass empty-state"><p class="muted">No classes today.</p></div>{% endif %}
+    {% if cover_duties %}
+      <h3>You are covering</h3>
+      <div class="sess-grid">{% for s in cover_duties %}{{ session_card(s, programs, teacher.id) }}{% endfor %}</div>
+    {% endif %}
+  </section>
+  <aside>
+    <div class="card glass">
+      <h3>Next class</h3>
+      {% if next_session %}
+        <p class="big">{{ next_session.course_name }}</p>
+        <p class="muted">{{ next_session.date.strftime('%A %d %b') }}, {{ next_session.time_label }}<br>
+          {{ next_session.section_label }} &middot; room {{ next_session.room_number }}, {{ next_session.building }}</p>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('campus.index') }}">Find on campus map</a>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('teacher.changes', **{'class': next_session.entry_id ~ '|' ~ next_session.date.isoformat()}) }}">Cancel / postpone</a>
+      {% else %}<p class="muted">No upcoming class in the next two weeks.</p>{% endif %}
+    </div>
+    <div class="card glass">
+      <h3>Recent notifications</h3>
+      <ul class="plain-list">
+        {% for n in recent %}<li class="{{ '' if n.is_read else 'unread' }}"><b>{{ n.title }}</b><br><span class="muted">{{ n.message }}</span></li>
+        {% else %}<li class="muted">Nothing yet.</li>{% endfor %}
+      </ul>
+      <a href="{{ url_for('notify.history') }}">All notifications</a>
+    </div>
+  </aside>
+</div>
+{% endblock %}

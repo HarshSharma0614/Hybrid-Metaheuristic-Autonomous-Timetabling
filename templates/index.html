@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block body %}
+{% include "_navbar.html" %}
+
+<main>
+  {# ------------------------------------------------------------ Hero #}
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <p class="eyebrow">{{ app_subtitle }}</p>
+        <h1>Generate. Optimize. Analyze.<br>Zero conflicts.</h1>
+        <p class="lead">
+          Enter your courses, teachers, rooms and time slots. {{ app_name }} builds a weekly timetable
+          where no teacher, room or student group is double-booked, then improves it so students
+          have fewer gaps and teachers get the slots they prefer.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="{{ url_for('auth.login', role='admin') }}">
+            <i data-lucide="wand-sparkles"></i> Generate Timetable
+          </a>
+          <a class="btn btn-ghost" href="#features">
+            <i data-lucide="layout-grid"></i> Explore Features
+          </a>
+        </div>
+      </div>
+
+      {# Decorative sample. Chips are illustrations, not data from your database. #}
+      {% set days = ["Mon", "Tue", "Wed", "Thu", "Fri"] %}
+      {% set rows = [
+        ["09:00", [("DSA", "R-204", "blue"), ("Calculus", "R-110", "purple"), none, ("Networks", "Lab 2", "teal"), ("DSA", "R-204", "blue")]],
+        ["10:00", [("Calculus", "R-110", "purple"), ("Physics", "Lab 1", "amber"), ("DSA", "R-204", "blue"), none, ("Design", "R-301", "rose")]],
+        ["11:00", [none, ("Networks", "Lab 2", "teal"), ("Physics", "Lab 1", "amber"), ("Calculus", "R-110", "purple"), none]],
+        ["12:00", [("Design", "R-301", "rose"), none, ("Calculus", "R-110", "purple"), ("Physics", "Lab 1", "amber"), ("Networks", "Lab 2", "teal")]]
+      ] %}
+      {% set ns = namespace(i=0) %}
+      <div class="tt glass" role="img" aria-label="Sample weekly timetable with every class in a different room and time slot">
+        <div class="tt-head">
+          <span class="tt-title">Sample week</span>
+          <span class="tt-status">Conflicts <b id="conflict-count" data-from="14">0</b></span>
+        </div>
+        <div class="tt-grid" aria-hidden="true">
+          <span></span>
+          {% for d in days %}<span class="tt-day">{{ d }}</span>{% endfor %}
+          {% for time, cells in rows %}
+            <span class="tt-time">{{ time }}</span>
+            {% for cell in cells %}
+              {% if cell %}
+                {% set ns.i = ns.i + 1 %}
+                <div class="chip {{ cell[2] }}" style="--i: {{ ns.i }}">
+                  <strong>{{ cell[0] }}</strong><small>{{ cell[1] }}</small>
+                </div>
+              {% else %}
+                <div class="tt-cell"></div>
+              {% endif %}
+            {% endfor %}
+          {% endfor %}
+        </div>
+        <p class="tt-caption">Illustration of what a generated timetable looks like.</p>
+      </div>
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ Features #}
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-head reveal">
+        <h2>Everything a college timetable needs</h2>
+        <p>From the first import to the printed copy on the notice board.</p>
+      </div>
+      <div class="feature-grid">
+        {% set features = [
+          ("calendar-clock", "Automated scheduling", "A constraint solver places every class for you, instead of weeks of manual planning."),
+          ("shield-check", "Conflict detection", "Every timetable is re-checked against the rules before it is shown as valid."),
+          ("users", "Faculty management", "Record each teacher's availability and preferred slots, and the solver respects them."),
+          ("door-open", "Room optimization", "Rooms are matched by capacity and type, so labs stay labs and big classes get big rooms."),
+          ("file-spreadsheet", "Excel export", "Download timetables for the whole college, a department, a teacher or a room."),
+          ("graduation-cap", "Student timetable", "Students sign in, pick their semester and section, and see their own week.")
+        ] %}
+        {% for icon, title, text in features %}
+          <article class="feature glass reveal">
+            <div class="feature-icon"><i data-lucide="{{ icon }}"></i></div>
+            <h3>{{ title }}</h3>
+            <p>{{ text }}</p>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ How it works #}
+  <section class="section" id="how-it-works">
+    <div class="container">
+      <div class="section-head reveal">
+        <h2>How it works</h2>
+        <p>Two stages: first find any valid timetable, then make it a good one.</p>
+      </div>
+      <div class="steps">
+        <div class="step glass reveal">
+          <h3>Add your data</h3>
+          <p>Type it in or import CSV and Excel files for courses, teachers, rooms and time slots.</p>
+        </div>
+        <div class="step glass reveal">
+          <h3>Find a valid timetable</h3>
+          <p>Google OR-Tools CP-SAT applies the hard rules, such as no double-booked teachers or rooms.</p>
+        </div>
+        <div class="step glass reveal">
+          <h3>Improve it</h3>
+          <p>Simulated Annealing moves classes around to reduce student gaps and honour preferences.</p>
+        </div>
+        <div class="step glass reveal">
+          <h3>Check and export</h3>
+          <p>A validator confirms zero rule violations, then you print or export to Excel.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ Dashboard preview #}
+  <section class="section" id="dashboard">
+    <div class="container">
+      <div class="section-head reveal">
+        <h2>See the whole college at a glance</h2>
+        <p>The admin dashboard counts departments, courses, teachers and rooms from your own data, and shows the result of the latest run.</p>
+      </div>
+      <div class="preview-panel glass reveal">
+        <div class="preview-stats" aria-hidden="true">
+          <div class="mini-stat"><b>3</b><span>Departments</span></div>
+          <div class="mini-stat"><b>18</b><span>Courses</span></div>
+          <div class="mini-stat"><b>10</b><span>Teachers</span></div>
+          <div class="mini-stat"><b>0</b><span>Conflicts</span></div>
+        </div>
+        <div class="bars" aria-hidden="true">
+          <div class="bar" style="height: 62%"></div>
+          <div class="bar" style="height: 88%"></div>
+          <div class="bar" style="height: 74%"></div>
+          <div class="bar" style="height: 95%"></div>
+          <div class="bar" style="height: 55%"></div>
+        </div>
+        <div class="bar-labels" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span></div>
+        <p class="tt-caption">Illustration with sample numbers. Your dashboard shows live figures from your database.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+{% include "_footer.html" %}
+{% endblock %}

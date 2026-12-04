@@ -1,0 +1,28 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import avatar, load_bar %}
+{% block title %}Faculty - {{ app_name }}{% endblock %}
+{% block page_title %}Faculty{% endblock %}
+{% block content %}
+<p class="muted page-help">Every teacher with their profile, workload and personal timetable. Use Teachers to edit availability and expertise.</p>
+<div class="toolbar">
+  <form class="filters" method="get" role="search">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search name, ID, subject..." aria-label="Search faculty">
+    <select name="department" aria-label="Department"><option value="">All departments</option>
+      {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if dept == d.id }}>{{ d.name }}</option>{% endfor %}</select>
+    <button class="btn btn-ghost btn-sm" type="submit">Filter</button>
+  </form>
+  <div class="toolbar-actions"><a class="btn btn-primary btn-sm" href="{{ url_for('admin.teachers_new') }}"><i data-lucide="plus"></i> Add teacher</a></div>
+</div>
+<div class="faculty-grid">
+  {% for c in cards %}{% set t = c.teacher %}
+    <a class="card glass faculty-card" href="{{ url_for('admin.faculty_detail', teacher_id=t.id) }}">
+      {{ avatar(t, 84) }}
+      <h3>{{ t.name }}</h3>
+      <p class="muted">{{ t.designation or 'Faculty' }}<br>{{ t.department.code }} &middot; {{ t.employee_id or '-' }}</p>
+      {% if c.on_leave %}<span class="pill pill-warn">On leave today</span>{% endif %}
+      <div class="chips">{% for s in c.subjects[:2] %}<span class="chip">{{ s }}</span>{% endfor %}</div>
+      <small class="muted">{{ c.hours }} / {{ t.max_weekly_hours }} h per week</small>{{ load_bar(c.hours, t.max_weekly_hours) }}
+    </a>
+  {% else %}<div class="card glass empty-state"><h3>No teachers match</h3></div>{% endfor %}
+</div>
+{% endblock %}

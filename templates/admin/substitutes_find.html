@@ -1,0 +1,40 @@
+{% extends "app_base.html" %}
+{% from "_u_macros.html" import avatar, load_bar %}
+{% block title %}Find substitute - {{ app_name }}{% endblock %}
+{% block page_title %}Find a substitute{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.substitutes_list') }}">&larr; Substitutes</a></p>
+<div class="card glass">
+  <h3>{{ session.course_code }} {{ session.course_name }}</h3>
+  <p>{{ session.date.strftime('%A %d %B %Y') }}, {{ session.time_label }} &middot; {{ session.section_label }} &middot; room {{ session.room_number }}, {{ session.building }}</p>
+  <p class="muted">Original teacher: <b>{{ session.original_teacher_name }}</b>{% if leave %} - on approved leave ({{ leave.leave_type }}){% endif %}
+    {% if change_request %}<br>Requested by the teacher: "{{ change_request.reason }}"{% endif %}</p>
+  {% if existing %}<p><span class="pill pill-ok">Currently covered by {{ existing.substitute_teacher.name }}</span> - choosing someone else replaces them.</p>{% endif %}
+  {% if not session.active %}<div class="form-alert"><i data-lucide="alert-circle"></i><span>This class is {{ session.status }}, so there is nothing to cover.</span></div>{% endif %}
+</div>
+<h3>Suggested teachers ({{ suitable|length }})</h3>
+<p class="muted">Ranked by subject expertise, department, free time and workload. Only teachers with no leave, timetable or availability clash appear here.</p>
+<div class="sub-grid">
+  {% for c in suitable %}{% set t = c.teacher %}
+    <article class="card glass sub-card {{ 'best' if loop.first }}">
+      {% if loop.first %}<span class="pill pill-ok best-tag">Best match</span>{% endif %}
+      {{ avatar(t, 64) }}
+      <h4>{{ t.name }}</h4>
+      <p class="muted">{{ t.designation or 'Faculty' }} &middot; {{ t.department.name }}</p>
+      <div class="chips">{% for r in c.reasons %}<span class="chip">{{ r }}</span>{% endfor %}</div>
+      {{ load_bar(c.workload, c.max_hours) }}
+      <p class="free-times"><b>Free that day:</b> {{ c.free_timings|join(', ') if c.free_timings else 'no other free period' }}</p>
+      {% if session.active and session.date >= today %}
+      <form method="post" action="{{ url_for('admin.substitutes_assign') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="entry_id" value="{{ entry_id }}"><input type="hidden" name="date" value="{{ session.date.isoformat() }}">
+        <input type="hidden" name="teacher_id" value="{{ t.id }}"><input type="hidden" name="request_id" value="{{ change_request.id if change_request else '' }}">
+        <input type="hidden" name="leave_id" value="{{ leave.id if leave else '' }}"><input type="hidden" name="reason" value="{{ 'Teacher on approved leave' if leave else (change_request.reason if change_request else '') }}">
+        <button class="btn btn-primary btn-sm" type="submit">Assign {{ t.name.split()[-1] }}</button></form>{% endif %}
+    </article>
+  {% else %}<div class="card glass empty-state"><h3>No teacher is free</h3><p class="muted">Everyone has a clash. Consider cancelling or postponing this class.</p></div>{% endfor %}
+</div>
+{% if unsuitable %}
+<details class="card glass"><summary>Not available ({{ unsuitable|length }}) - and why</summary>
+  <ul class="plain-list">{% for c in unsuitable %}<li><b>{{ c.teacher.name }}</b> ({{ c.teacher.department.code }}): {{ c.blockers|join(' ') }}</li>{% endfor %}</ul></details>
+{% endif %}
+{% endblock %}

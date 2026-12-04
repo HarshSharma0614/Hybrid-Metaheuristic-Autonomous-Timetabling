@@ -1,0 +1,33 @@
+{% extends "app_base.html" %}
+{% block title %}Notifications - {{ app_name }}{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <form class="filters" method="get">
+    <select name="status" aria-label="Status"><option value="all">All</option><option value="unread" {{ 'selected' if status == 'unread' }}>Unread only</option></select>
+    <select name="category" aria-label="Category"><option value="">All types</option>
+      {% for c in categories %}<option value="{{ c }}" {{ 'selected' if category == c }}>{{ c|capitalize }}</option>{% endfor %}</select>
+    <button class="btn btn-ghost btn-sm" type="submit">Filter</button>
+  </form>
+  <div class="toolbar-actions"><span class="muted">{{ unread }} unread</span>
+    <form method="post" action="{{ url_for('notify.mark_all_read') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm">Mark all read</button></form></div>
+</div>
+<div class="card glass">
+  <ul class="notif-list">
+    {% for n in items %}
+      <li class="notif {{ '' if n.is_read else 'unread' }} notif-{{ n.category }}">
+        <i data-lucide="{{ icons.get(n.category, 'bell') }}"></i>
+        <div><b>{{ n.title }}</b><p>{{ n.message }}</p><small class="muted">{{ n.created_at.strftime('%d %b %Y, %H:%M') }} UTC &middot; {{ n.category }}</small></div>
+        <div class="notif-actions">
+          {% if n.link %}<a class="btn btn-ghost btn-sm" href="{{ url_for('notify.open_notification', notification_id=n.id) }}">Open</a>{% endif %}
+          {% if not n.is_read %}<form method="post" action="{{ url_for('notify.mark_read', notification_id=n.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm">Mark read</button></form>{% endif %}
+        </div>
+      </li>
+    {% else %}<li class="muted">No notifications.</li>{% endfor %}
+  </ul>
+  {% if pages > 1 %}<div class="pager">
+    {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('notify.history', page=page-1, status=status, category=category) }}">Newer</a>{% endif %}
+    <span>Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-ghost btn-sm" href="{{ url_for('notify.history', page=page+1, status=status, category=category) }}">Older</a>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

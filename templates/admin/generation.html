@@ -1,0 +1,238 @@
+{% extends "app_base.html" %}
+{% from "admin/_issues.html" import issue_list %}
+{% block title %}Run #{{ gen.id }} - {{ app_name }}{% endblock %}
+{% block page_title %}Run #{{ gen.id }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('admin.generations_list') }}">&larr; Back to run history</a></p>
+
+{# ============================================================ RUNNING #}
+{% if gen.status == 'running' %}
+  {% set keys = stages|map(attribute=0)|list %}
+  {% set current = keys.index(gen.stage) if gen.stage in keys else 0 %}
+  <section class="card glass progress-card" id="progress" data-status-url="{{ url_for('admin.generations_status', gen_id=gen.id) }}"
+           data-stages='{{ keys|tojson }}'>
+    <h3>Building your timetable</h3>
+    <div class="progress-bar" role="progressbar" aria-label="Generation progress"><span id="progress-fill" style="width: {{ ((current + 0.5) / stages|length * 100)|round }}%"></span></div>
+    <p class="muted">Elapsed: <b id="elapsed">0</b> s. This page updates by itself.</p>
+    <ol class="step-list">
+      {% for key, label, built in stages %}
+        <li class="step-item {{ 'done' if loop.index0 < current else ('active' if loop.index0 == current else '') }}" data-stage="{{ key }}">
+          <span class="step-dot" aria-hidden="true"></span>
+          <span>{{ label }}</span>
+          {% if not built %}<span class="pill pill-muted">Phase 4</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+{# ============================================================ INFEASIBLE #}
+{% elif gen.status == 'infeasible' %}
+  <section class="card glass result-bad">
+    <h3><i data-lucide="octagon-alert"></i> No valid timetable exists for the current data</h3>
+    <p>{{ gen.message }} <strong>Nothing was saved as a timetable.</strong></p>
+
+    {% set errs = report.get('precheck', [])|selectattr('severity', 'equalto', 'error')|list %}
+    {% if errs %}
+      <h4>Problems found in your data</h4>
+      {{ issue_list(errs) }}
+    {% endif %}
+
+    {% if report.get('solver') %}
+      <h4>What the solver found</h4>
+      {% if report.core %}
+        <p>These classes cannot all be scheduled together{% if report.core_found %} (a minimal group found by CP-SAT){% endif %}:</p>
+        <ul class="core-list">
+          {% for c in report.core %}<li><b>{{ c.course }}</b> for {{ c.section }}</li>{% endfor %}
+        </ul>
+        <p class="issue-fix"><i data-lucide="lightbulb"></i> Look at these courses first: give their teachers more available slots, add rooms of the right type,
+          move a course to another teacher, or reduce their classes per week. Then generate again.</p>
+      {% else %}
+        <p>CP-SAT proved no solution exists, but could not narrow it down to specific classes. Check teacher availability, room counts and classes per week.</p>
+      {% endif %}
+    {% endif %}
+    <div class="form-actions">
+      <a class="btn btn-primary" href="{{ url_for('admin.generate') }}">Back to Generate</a>
+      <a class="btn btn-ghost" href="{{ url_for('admin.teachers_list') }}">Teachers</a>
+      <a class="btn btn-ghost" href="{{ url_for('admin.courses_list') }}">Courses</a>
+      <a class="btn btn-ghost" href="{{ url_for('admin.classrooms_list') }}">Classrooms</a>
+    </div>
+  </section>
+
+{# ============================================================ FAILED #}
+{% elif gen.status == 'failed' %}
+  <section class="card glass result-bad">
+    <h3><i data-lucide="octagon-alert"></i> The run did not finish</h3>
+    <p>{{ gen.message }}</p>
+    {% if report.reason == 'timeout' %}
+      <p class="issue-fix"><i data-lucide="lightbulb"></i> The solver ran out of time before finding a timetable. Raise the time limit
+        (up to {{ config.SOLVER_MAX_TIME_LIMIT }} seconds), or make the problem easier: more rooms, more time slots or fewer classes per week.</p>
+    {% elif report.reason == 'validation' %}
+      <p>This should never happen. Please report it with the details below.</p>
+      <ul class="core-list">{% for v in report.validation.violations[:20] %}<li>Rule {{ v.rule }}: {{ v.message }}</li>{% endfor %}</ul>
+    {% endif %}
+    <div class="form-actions"><a class="btn btn-primary" href="{{ url_for('admin.generate') }}">Back to Generate</a></div>
+  </section>
+
+{# ============================================================ COMPLETED #}
+{% else %}
+  {% if gen.hard_constraint_violations %}
+    <div class="banner" role="alert"><i data-lucide="triangle-alert"></i>
+      <p><strong>This timetable no longer satisfies your current data</strong> ({{ gen.hard_constraint_violations }} violations below).
+        Something was edited after it was generated. Generate a new timetable. Students will not see this one.</p></div>
+  {% endif %}
+
+  <div class="overview-grid">
+    <div class="mini-stat glass"><b>{{ entry_total }}</b><span>Classes shown</span></div>
+    <div class="mini-stat glass"><b>{{ gen.hard_constraint_violations }}</b><span>Hard violations</span></div>
+    <div class="mini-stat glass"><b>{{ '%.2f'|format(gen.runtime_seconds or 0) }} s</b><span>Total time</span></div>
+    <div class="mini-stat glass"><b>{{ '%g'|format(gen.soft_constraint_score) if gen.soft_constraint_score is not none else '-' }}</b><span>Soft penalty (lower is better)</span></div>
+  </div>
+
+  {% if soft %}
+  <section class="card glass" aria-labelledby="soft-title" style="margin-bottom:1rem">
+    <h3 id="soft-title"><i data-lucide="sparkles"></i> Timetable quality (soft constraints)</h3>
+    {% set opt = soft.optimizer %}
+    {% if opt.enabled and not opt.rejected %}
+      <p>CP-SAT's timetable scored <b>{{ '%g'|format(soft.before.total) }}</b>. After {{ '{:,}'.format(opt.iterations) }} steps of Simulated Annealing
+        ({{ '%.1f'|format(opt.seconds) }} s, stopped by {{ opt.stopped_by }}) it scores <b>{{ '%g'|format(soft.after.total) }}</b>{% if soft.before.total > 0 %}, {{ ((soft.before.total - soft.after.total) / soft.before.total * 100)|round|int }}% lower{% endif %}.
+        Of {{ '{:,}'.format(opt.accepted) }} accepted changes, {{ opt.improved }} set a new best.</p>
+    {% elif opt.rejected %}
+      <p class="issue-fix"><i data-lucide="triangle-alert"></i> The optimiser's result failed the hard-rule check and was thrown away.
+        This timetable is CP-SAT's original (penalty {{ '%g'|format(soft.after.total) }}).</p>
+    {% else %}
+      <p>This timetable was <b>not optimised</b>. Its penalty is {{ '%g'|format(soft.after.total) }}. Generate again with optimisation switched on to improve it.</p>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="sr-only">Soft constraint penalties</caption>
+        <thead><tr><th scope="col">Constraint</th><th scope="col">Weight</th><th scope="col">Before (raw)</th><th scope="col">After (raw)</th><th scope="col">After (weighted)</th></tr></thead>
+        <tbody>
+          {% for key, name in soft_names.items() %}
+            <tr class="{{ 'row-off' if not soft.weights[key] }}">
+              <td>{{ name }}</td><td>{{ soft.weights[key] if soft.weights[key] else 'off' }}</td>
+              <td>{{ '%g'|format(soft.before.raw[key]) }}</td><td>{{ '%g'|format(soft.after.raw[key]) }}</td>
+              <td>{{ '%g'|format(soft.after.weighted[key]) }}</td>
+            </tr>
+          {% endfor %}
+          <tr class="row-total"><td colspan="2"><b>Total</b></td><td colspan="2"></td><td><b>{{ '%g'|format(soft.after.total) }}</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    {% if chart %}
+      <h4>How the search progressed</h4>
+      <svg class="trace-chart" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
+           aria-label="Line chart: the penalty falls as the optimiser runs, from {{ '%g'|format(soft.before.total) }} to {{ '%g'|format(soft.after.total) }}">
+        <polyline points="{{ chart.current }}" class="line-current"/>
+        <polyline points="{{ chart.best }}" class="line-best"/>
+      </svg>
+      <p class="chart-legend"><span class="key key-current"></span> Current timetable (goes up and down on purpose)
+        <span class="key key-best"></span> Best found so far. Vertical scale: 0 to {{ chart.top }}.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card glass" aria-labelledby="verify-title">
+    <div class="card-head">
+      <h3 id="verify-title"><i data-lucide="shield-check"></i> Constraint verification</h3>
+      <form method="post" action="{{ url_for('admin.generations_validate', gen_id=gen.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost btn-sm" type="submit">Re-check against current data</button>
+      </form>
+    </div>
+    <p class="muted">Checked independently of the solver
+      {% if report.get('validation', {}).get('checked_at') %}on {{ report.validation.checked_at.replace('T', ' ') }} UTC{% endif %}.
+      </p>
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="sr-only">Hard constraint results</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">Rule</th><th scope="col">What it means</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          {% for c in checks %}
+            <tr>
+              <td>{{ c.rule }}</td><td>{{ c.name }}</td><td class="cell-wrap">{{ c.text }}</td>
+              <td>{% if c.passed %}<span class="pill pill-ok">Passed</span>{% else %}<span class="pill pill-danger">{{ c.violations }} violation{{ '' if c.violations == 1 else 's' }}</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if violations %}
+      <h4 style="margin-top:1rem">Conflicts</h4>
+      <ul class="core-list">{% for v in violations[:50] %}<li><b>Rule {{ v.rule }}.</b> {{ v.message }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+
+  {% set warns = report.get('precheck', [])|selectattr('severity', 'equalto', 'warning')|list %}
+  {% if warns %}
+    <section class="card glass" style="margin-top:1rem"><h3>Things worth a look</h3>{{ issue_list(warns) }}</section>
+  {% endif %}
+
+  <section class="card glass" style="margin-top:1rem" aria-labelledby="classes-title">
+    <div class="card-head">
+      <h3 id="classes-title"><i data-lucide="calendar-days"></i> Scheduled classes</h3>
+      <span class="pill pill-muted">Weekly grid and Excel export: Phase 5</span>
+    </div>
+    <form class="filters" method="get">
+      <select name="section" aria-label="Section"><option value="">All sections</option>
+        {% for s in sections %}<option value="{{ s.id }}" {{ 'selected' if section_id == s.id }}>{{ s.label }}</option>{% endfor %}</select>
+      <select name="teacher" aria-label="Teacher"><option value="">All teachers</option>
+        {% for t in teachers %}<option value="{{ t.id }}" {{ 'selected' if teacher_id == t.id }}>{{ t.name }}</option>{% endfor %}</select>
+      <button class="btn btn-ghost btn-sm" type="submit">Filter</button>
+      {% if section_id or teacher_id %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.generations_detail', gen_id=gen.id) }}">Clear</a>{% endif %}
+    </form>
+    <div class="table-wrap" style="margin-top:.8rem">
+      <table class="table">
+        <caption class="sr-only">Scheduled classes</caption>
+        <thead><tr><th scope="col">Section</th><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Course</th><th scope="col">Teacher</th><th scope="col">Room</th></tr></thead>
+        <tbody>
+          {% for e in entries %}
+            <tr><td>{{ e.section.label }}</td><td>{{ e.timeslot.day }}</td>
+              <td>{{ e.timeslot.start_time.strftime('%H:%M') }}-{{ e.timeslot.end_time.strftime('%H:%M') }}</td>
+              <td>{{ e.course.code }} <span class="muted">{{ e.course.name }}</span></td><td>{{ e.teacher.name }}</td><td>{{ e.classroom.room_number }}</td></tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">No classes match.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if entry_total > entries|length %}<p class="note">Showing the first {{ entries|length }} of {{ entry_total }} classes. Use the filters to narrow it down.</p>{% endif %}
+  </section>
+
+  <div class="form-actions">
+    <a class="btn btn-primary" href="{{ url_for('admin.generate') }}">Generate again</a>
+    <form method="post" action="{{ url_for('admin.generations_delete', gen_id=gen.id) }}" data-confirm="Delete run #{{ gen.id }}? Its timetable will be removed.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">Delete this run</button></form>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% if gen.status == 'running' %}
+    <script src="{{ url_for('static', filename='js/generate.js') }}" defer></script>
+  {% elif gen.status in ('infeasible', 'failed') %}
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        document.dispatchEvent(new CustomEvent("timmy:concerned", {
+          detail: { text: {{ ("No valid timetable exists for the current data." if gen.status == 'infeasible' else "The run did not finish - see the details below.")|tojson }} }
+        }));
+      });
+    </script>
+  {% elif gen.hard_constraint_violations %}
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        document.dispatchEvent(new CustomEvent("timmy:concerned", {
+          detail: { text: "This timetable has {{ gen.hard_constraint_violations }} violation(s) against your current data." }
+        }));
+      });
+    </script>
+  {% else %}
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        document.dispatchEvent(new CustomEvent("timmy:celebrate", {
+          detail: { text: "Timetable generated successfully!" }
+        }));
+      });
+    </script>
+  {% endif %}
+{% endblock %}
