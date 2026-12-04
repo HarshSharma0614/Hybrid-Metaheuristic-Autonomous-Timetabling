@@ -34,6 +34,8 @@ class UserResource(Resource):
 
     def row(self, u):
         role = {"text": u.role.capitalize(), "tone": "ok" if u.role == "admin" else "muted"}
+        if not u.account_active:
+            role = {"text": f"{u.role.capitalize()} (inactive)", "tone": "warn"}
         return [u.name + (" (you)" if u.id == current_user.id else ""), u.email, role,
                 u.department.code if u.department else "-", u.semester or "-",
                 u.section.name if u.section else "-", f"{u.created_at:%d %b %Y}"]
@@ -58,16 +60,19 @@ class UserResource(Resource):
                   blank="Not set"),
             field("section_id", "Section (students)", "select", required=False, options=sections,
                   blank="Not set", hint="Only sections of the chosen department and semester are shown."),
+            field("roll_number", "Roll / Enrolment no. (students)", required=False),
+            field("account_active", "Account active", "checkbox", required=False),
             field("password", "Password" if obj is None else "New password", "password",
                   required=obj is None, hint=password_hint, autocomplete="new-password"),
         ]
 
     def initial(self, u):
         if u is None:
-            return {"role": "student"}
+            return {"role": "student", "account_active": True}
         return {"name": u.name, "email": u.email, "role": u.role,
                 "department_id": u.department_id or "", "semester": u.semester or "",
-                "section_id": u.section_id or ""}
+                "section_id": u.section_id or "", "roll_number": u.roll_number or "",
+                "account_active": bool(u.account_active)}
 
     def validate(self, form, obj):
         errors = {}
@@ -83,11 +88,14 @@ class UserResource(Resource):
         semester = clean_int(form, "semester", "Semester", errors, minimum=1,
                              maximum=MAX_SEMESTER, required=False)
         section = clean_fk(form, "section_id", "Section", errors, Section, required=False)
+        roll_number = clean_text(form, "roll_number", "Roll number", errors, required=False, max_len=40) or None
+        raw_active = form.get("account_active")
+        account_active = True if (obj is None and raw_active is None) else str(raw_active).lower() in ("1", "true", "yes", "on")
 
         if role in ("admin", "teacher"):
             if role == "admin":
                 dept = None
-            semester = section = None          # admins do not belong to a class
+            semester = section = roll_number = None          # admins/teachers do not belong to a student section
         elif role == "student" and section and not errors:
             chosen = db.session.get(Section, section)
             if dept is None or semester is None:
@@ -100,16 +108,20 @@ class UserResource(Resource):
         if obj is not None and obj.id == current_user.id and role and role != "admin":
             errors["role"] = "You cannot remove your own administrator role."
 
+        if obj is not None and obj.id == current_user.id and not account_active:
+            errors["account_active"] = "You cannot deactivate your own account while signed in."
+
         password = form.get("password", "")
         if obj is None or password:
             problems = password_problems(password)
             if problems:
                 errors["password"] = " ".join(problems)
         return {"name": name, "email": email, "role": role, "department_id": dept,
-                "semester": semester, "section_id": section, "password": password}, errors
+                "semester": semester, "section_id": section, "roll_number": roll_number,
+                "account_active": account_active, "password": password}, errors
 
     def apply(self, u, values):
-        for column in ("name", "email", "role", "department_id", "semester", "section_id"):
+        for column in ("name", "email", "role", "department_id", "semester", "section_id", "roll_number", "account_active"):
             setattr(u, column, values[column])
         if values["password"]:
             u.set_password(values["password"])

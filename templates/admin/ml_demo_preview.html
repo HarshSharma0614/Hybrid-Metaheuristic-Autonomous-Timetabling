@@ -1,0 +1,127 @@
+{% extends "app_base.html" %}
+{% block title %}Demo Timetable Preview - {{ app_name }}{% endblock %}
+{% block page_title %}Demo Timetable Preview &amp; Smoke Test{% endblock %}
+
+{% block content %}
+<div class="banner" role="alert" style="margin-bottom:1rem">
+  <i data-lucide="flask-conical"></i>
+  <p style="margin:0">
+    <strong>SYNTHETIC DEMO / PUBLIC EXTERNAL PREVIEW ONLY:</strong>
+    This page runs an isolated, in-memory CP-SAT + Simulated Annealing smoke test using artifacts from
+    <code>ml/artifacts/demo/</code>. It <strong>NEVER</strong> writes to the database, <strong>NEVER</strong>
+    replaces your official timetable, and cannot be published.
+  </p>
+</div>
+
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" type="submit"><i data-lucide="play"></i> Run In-Memory Demo Smoke Test (ML OFF vs DEMO ML ON)</button>
+  </form>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_center', mode='demo') }}">&larr; Back to ML Intelligence Center</a>
+</div>
+
+<section class="card glass" style="margin-bottom:1rem">
+  <h3>Demo Artifact Status (<code>ml/artifacts/demo/</code>)</h3>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:.65rem">
+    {% for key, card in demo_report.models.items() %}
+      <div style="border:1px solid rgba(34,34,38,.1); border-radius:10px; padding:.65rem">
+        <div class="muted" style="font-size:.76rem">{{ card.module }} · {{ card.data_provenance }}</div>
+        <strong>{{ key }}</strong>
+        <div style="margin-top:.3rem">
+          <span class="pill {{ 'pill-ok' if card.training_status in ('TRAINED_DEMO', 'TRAINED_PUBLIC_EXTERNAL') else 'pill-warn' }}">
+            {{ card.training_status }}
+          </span>
+          <span class="pill pill-muted">{{ card.status }}</span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+{% if smoke %}
+  {% if not smoke.ran %}
+    <section class="card glass">
+      <h3>Preview Blocked</h3>
+      <p class="muted">{{ smoke.error }}</p>
+    </section>
+  {% else %}
+    <div class="overview-grid" style="margin-bottom:1rem">
+      <div class="mini-stat glass"><b>{{ smoke.base_violations }} / {{ smoke.demo_violations }}</b><span>Hard violations (OFF / DEMO)</span></div>
+      <div class="mini-stat glass"><b>{{ smoke.base_soft if smoke.base_soft is not none else '—' }} &rarr; {{ smoke.demo_soft if smoke.demo_soft is not none else '—' }}</b><span>Soft score (OFF &rarr; DEMO)</span></div>
+      <div class="mini-stat glass"><b>{{ smoke.changed_headcounts|length }}</b><span>Requirements headcount updated</span></div>
+      <div class="mini-stat glass"><b>{{ smoke.changed_rooms }}</b><span>Room assignments changed</span></div>
+    </div>
+
+    <section class="card glass" style="margin-bottom:1rem">
+      <h3>Audit Summary (In-Memory Only — Not Saved)</h3>
+      <div class="field-row">
+        <div>
+          <strong>Module A (Enrolment Demo):</strong>
+          {% if smoke.ml_audit.enrollment.ml_used %}
+            <span class="pill pill-warn">SYNTHETIC DEMO APPLIED ({{ smoke.ml_audit.enrollment.model_version }})</span>
+          {% else %}
+            <span class="pill pill-muted">Fallback</span>
+            <span class="muted">{{ smoke.ml_audit.enrollment.fallback_reason }}</span>
+          {% endif %}
+        </div>
+        <div>
+          <strong>Module C (Teacher Pref Demo):</strong>
+          {% if smoke.ml_audit.teacher_preference.ml_used %}
+            <span class="pill pill-warn">SYNTHETIC DEMO APPLIED ({{ smoke.ml_audit.teacher_preference.model_version }})</span>
+            {% if smoke.ml_audit.teacher_preference.teacher_mapping_warning %}
+              <div class="muted" style="font-size:.8rem; margin-top:.2rem">{{ smoke.ml_audit.teacher_preference.teacher_mapping_warning }}</div>
+            {% endif %}
+          {% else %}
+            <span class="pill pill-muted">Rule Fallback</span>
+            <span class="muted">{{ smoke.ml_audit.teacher_preference.fallback_reason }}</span>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if smoke.changed_headcounts %}
+        <h4 style="margin-top:.85rem">Enrolment Capacity Adjustments (Always &ge; Confirmed Registrations)</h4>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Course</th><th>Section</th><th>Confirmed</th><th>Demo Planned</th></tr></thead>
+            <tbody>
+              {% for ch in smoke.changed_headcounts %}
+                <tr><td><b>{{ ch.course }}</b></td><td>{{ ch.section }}</td><td>{{ ch.confirmed }}</td><td><b>{{ ch.demo_planned }}</b></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="card glass" style="margin-bottom:1rem">
+      <h3>Module D: Demo Attendance Utilisation (Room Capacity Invariant Enforced)</h3>
+      <p class="muted" style="font-size:.84rem">Hard invariant: <code>required_room_capacity &gt;= enrolled_count</code> always holds.</p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Course</th><th>Section</th><th>Enrolled</th><th>Demo Predicted Present</th><th>Min Room Seats</th></tr></thead>
+          <tbody>
+            {% for it in smoke.attendance_preview %}
+              <tr>
+                <td><b>{{ it.course }}</b></td>
+                <td>{{ it.section }}</td>
+                <td>{{ it.enrolled_count }}</td>
+                <td>{{ it.predicted_present if it.predicted_present is not none else '—' }}</td>
+                <td><b>{{ it.required_room_capacity }}</b></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endif %}
+
+<section class="card glass">
+  <h3>Module B: OULAD Public External Academic-Support Insights (Optional &amp; Human-Approved Only)</h3>
+  <p class="muted">{{ risk_analytics.disclaimer }}</p>
+  {% if risk_analytics.available and risk_analytics.recommendations %}
+    <ul>{% for rec in risk_analytics.recommendations %}<li>{{ rec }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endblock %}

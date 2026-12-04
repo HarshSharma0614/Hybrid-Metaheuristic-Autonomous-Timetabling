@@ -28,8 +28,8 @@ def ai_assistant_ask():
     question = (request.form.get("question") or "").strip()
     if not question:
         return jsonify({"error": "Type a question first."}), 400
-    if len(question) > 300:
-        return jsonify({"error": "That question is too long."}), 400
+    if len(question) > 1000:
+        return jsonify({"error": "That question is too long (max 1000 characters)."}), 400
 
     facts = gather_facts()
     result = answer(question, facts)

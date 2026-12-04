@@ -105,6 +105,24 @@ def spread_penalty(day_counts):
     return sum(n - 1 for n in day_counts.values() if n > 1)
 
 
+def teacher_slot_penalty(problem, teacher_id, slot_id):
+    """
+    Soft preference penalty for placing `teacher_id` in `slot_id`.
+    Manual Teacher.preferred_slots is always preserved first. Optional ML
+    preference scores contribute ONLY as a soft penalty and never override
+    hard availability, clash, or weekly workload constraints.
+    """
+    teacher = problem.teachers[teacher_id]
+    base = 1.0 if (teacher.preferred and slot_id not in teacher.preferred) else 0.0
+    ml_scores = getattr(problem, "ml_teacher_slot_penalties", None)
+    if ml_scores:
+        ml_pen = float(ml_scores.get((teacher_id, slot_id), 0.0))
+        if not teacher.preferred:
+            return ml_pen
+        return base + 0.25 * ml_pen
+    return base
+
+
 # ------------------------------------------------------------- slot facts
 @dataclass
 class SlotFacts:
@@ -152,9 +170,7 @@ def evaluate(problem, assignments, weights, facts=None):
 
     for a in assignments:
         day, index = facts.day[a.slot_id], facts.index[a.slot_id]
-        teacher = problem.teachers[a.teacher_id]
-        if teacher.preferred and a.slot_id not in teacher.preferred:
-            raw["teacher_preference"] += 1
+        raw["teacher_preference"] += teacher_slot_penalty(problem, a.teacher_id, a.slot_id)
         if a.slot_id in facts.edge:
             raw["early_late"] += 1
         by_section_day[(a.section_id, day)].append((index, a.room_id))

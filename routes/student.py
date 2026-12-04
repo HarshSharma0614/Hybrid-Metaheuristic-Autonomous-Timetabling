@@ -15,6 +15,7 @@ from routes.crud_helpers import as_int
 from routes.admin_preview import send_export
 from solver.runner import latest_published
 from timetable_view import build_grid, department_colors, filter_cards, load_cards, next_occurrence
+from utils import local_now, local_today
 
 student_bp = Blueprint("student", __name__)
 
@@ -40,11 +41,11 @@ def dashboard():
             week.setdefault(entry.timeslot.day, []).append(entry)
 
         cards = [c for c in load_cards(latest.id) if c.section_id == current_user.section_id]
-        now = datetime.now()
+        now = local_now()
         next_card, next_dt = next_occurrence(cards, now)
 
         today_name = now.strftime("%A")
-        today = date.today()
+        today = local_today()
         checked_in_ids = {r.timetable_entry_id for r in AttendanceRecord.query.filter_by(
             student_id=current_user.id, class_date=today).all()}
         for c in sorted((c for c in cards if c.day == today_name), key=lambda c: c.period):

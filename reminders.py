@@ -24,6 +24,7 @@ from extensions import db
 from mailer import send_email
 from models import User
 from timetable_view import load_cards, next_occurrence
+from utils import local_now
 
 
 def due_reminder(user, latest, now=None):
@@ -35,7 +36,7 @@ def due_reminder(user, latest, now=None):
     card, when = next_occurrence(cards, now)
     if card is None:
         return None, None
-    now = now or datetime.now()
+    now = now or local_now()
     minutes_until = (when - now).total_seconds() / 60
     if 0 < minutes_until <= user.reminder_minutes:
         return card, when

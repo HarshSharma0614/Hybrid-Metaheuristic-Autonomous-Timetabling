@@ -256,7 +256,8 @@ def load_university_seed(with_accounts=True):
             if with_accounts and teacher.user_id is None:
                 user = User.query.filter_by(email=email).first()
                 if user is None:
-                    user = User(name=name, email=email, role="teacher", department_id=depts[dcode].id)
+                    user = User(name=name, email=email, role="teacher", department_id=depts[dcode].id,
+                                must_change_password=True)
                     user.set_password(DEFAULT_TEACHER_PASSWORD)
                     db.session.add(user)
                     made["accounts"] += 1
@@ -279,7 +280,8 @@ def load_university_seed(with_accounts=True):
     # ---- demo accounts (admin + one student per program), only when missing
     if with_accounts:
         if not User.query.filter_by(role="admin").first():
-            admin = User(name="University Admin", email=f"admin@{EMAIL_DOMAIN}", role="admin")
+            admin = User(name="University Admin", email=f"admin@{EMAIL_DOMAIN}", role="admin",
+                         must_change_password=True)
             admin.set_password(DEFAULT_ADMIN_PASSWORD)
             db.session.add(admin)
             made["accounts"] += 1
@@ -289,7 +291,8 @@ def load_university_seed(with_accounts=True):
             if not User.query.filter_by(email=email).first():
                 section = Section.query.filter_by(department_id=depts[dcode].id, semester=3, name="A").first()
                 s = User(name=names, email=email, role="student", department_id=depts[dcode].id,
-                         semester=3, section_id=section.id if section else None)
+                         semester=3, section_id=section.id if section else None,
+                         must_change_password=True)
                 s.set_password(DEFAULT_STUDENT_PASSWORD)
                 db.session.add(s)
                 made["accounts"] += 1

@@ -12,6 +12,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass
 
 from solver.constraints import eligible_rooms, eligible_slots
+from solver.problem import effective_students
 
 
 @dataclass
@@ -75,6 +76,7 @@ def run_precheck(problem):
     # ---- Per-course checks: teacher, room, availability ----
     flagged_teachers = set()
     teacher_load = defaultdict(int)
+    min_slot_minutes = min((s.duration_minutes for s in problem.slots.values()), default=60)
     for course in scheduled:
         sessions = course.weekly_classes * len(sections_of_course[course.id])
         teacher = problem.teachers.get(course.teacher_id)
@@ -98,7 +100,8 @@ def run_precheck(problem):
                       f"Make {teacher.name} available in more slots, give {course.code} to another teacher, "
                       f"or reduce its classes per week.")
 
-        if not eligible_rooms(problem, course):
+        max_needed = max(effective_students(problem, course.id, sid) for sid in sections_of_course[course.id])
+        if not eligible_rooms(problem, course, max_needed):
             same_type = [r for r in in_service if r.room_type == course.room_type]
             if not same_type:
                 error("NO_ROOM_OF_TYPE",
@@ -107,12 +110,12 @@ def run_precheck(problem):
             else:
                 biggest = max(r.capacity for r in same_type)
                 error("ROOM_TOO_SMALL",
-                      f"{course.code} needs a {course.room_type} room with at least {course.students} seats, "
+                      f"{course.code} needs a {course.room_type} room with at least {max_needed} seats, "
                       f"but the largest has {biggest}.",
-                      f"Add a bigger {course.room_type} room, lower 'Students attending' for {course.code}, "
+                      f"Add a bigger {course.room_type} room, lower section student counts, "
                       "or split the class into smaller sections.")
 
-    # ---- Teacher workload versus free slots ----
+    # ---- Teacher workload versus free slots & weekly cap ----
     for teacher_id, load in sorted(teacher_load.items()):
         teacher = problem.teachers[teacher_id]
         free = slot_count if teacher.availability is None else len(
@@ -121,6 +124,12 @@ def run_precheck(problem):
             error("TEACHER_OVERLOADED",
                   f"{teacher.name} is assigned {load} classes a week but is available in only {free} slots.",
                   f"Give some of {teacher.name}'s courses to another teacher, or increase their availability.")
+        if teacher.max_weekly_hours is not None and load * min_slot_minutes > teacher.max_weekly_hours * 60:
+            est_hours = round(load * min_slot_minutes / 60, 1)
+            error("TEACHER_MAX_HOURS_EXCEEDED",
+                  f"{teacher.name} is assigned {est_hours:g}h/week ({load} classes), exceeding their "
+                  f"{teacher.max_weekly_hours}h weekly limit.",
+                  f"Reassign some of {teacher.name}'s courses or increase their max weekly hours.")
 
     # ---- Section workload versus total slots ----
     for section_id, course_ids in courses_of_section.items():
@@ -133,10 +142,11 @@ def run_precheck(problem):
 
     # ---- Room capacity in aggregate: can the rooms of each type host all the classes? ----
     by_type = defaultdict(list)          # room type -> [(students, sessions)]
-    for course in scheduled:
-        if eligible_rooms(problem, course):
-            by_type[course.room_type].append(
-                (course.students, course.weekly_classes * len(sections_of_course[course.id])))
+    for req in problem.requirements:
+        course = problem.courses[req.course_id]
+        needed = req.students if req.students > 0 else effective_students(problem, req.course_id, req.section_id)
+        if eligible_rooms(problem, course, needed):
+            by_type[course.room_type].append((needed, req.count))
     for room_type, entries in sorted(by_type.items()):
         reported = False
         for threshold in sorted({students for students, _ in entries}, reverse=True):

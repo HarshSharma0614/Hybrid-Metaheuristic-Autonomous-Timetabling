@@ -22,8 +22,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db
 from mailer import send_email
-from models import User
+from models import MAX_SEMESTER, Department, Section, User
 from models.models import utc_now
+from routes.crud_helpers import as_int
 from utils import (dashboard_endpoint, is_safe_redirect_target, is_valid_email,
                    normalize_email, password_problems)
 
@@ -171,6 +172,7 @@ def reset_password(token):
         if not errors:
             user.set_password(password)
             user.clear_reset_token()
+            user.must_change_password = False
             user.session_version += 1          # sign every other open session out
             user.register_successful_login()   # a successful reset also clears any lockout
             try:
@@ -195,11 +197,17 @@ def register():
         return redirect(url_for(dashboard_endpoint(current_user)))
 
     errors = {}
-    form = {"name": "", "email": ""}
+    form = {"name": "", "email": "", "roll_number": "", "department_id": "", "semester": "", "section_id": ""}
+    departments = Department.query.order_by(Department.code).all()
+    sections = Section.query.order_by(Section.department_id, Section.semester, Section.name).all()
 
     if request.method == "POST":
         form["name"] = request.form.get("name", "").strip()
         form["email"] = normalize_email(request.form.get("email"))
+        form["roll_number"] = request.form.get("roll_number", "").strip()
+        form["department_id"] = request.form.get("department_id", "").strip()
+        form["semester"] = request.form.get("semester", "").strip()
+        form["section_id"] = request.form.get("section_id", "").strip()
         password = request.form.get("password", "")
         confirm = request.form.get("confirm", "")
 
@@ -209,6 +217,27 @@ def register():
             errors["email"] = "Enter a valid email address."
         elif User.query.filter_by(email=form["email"]).first():
             errors["email"] = "An account with this email already exists."
+        if form["roll_number"] and len(form["roll_number"]) > 40:
+            errors["roll_number"] = "Roll / enrolment number must be 40 characters or fewer."
+
+        dept_id = as_int(form["department_id"]) if form["department_id"] else None
+        sem_val = as_int(form["semester"]) if form["semester"] else None
+        sec_id = as_int(form["section_id"]) if form["section_id"] else None
+
+        if form["department_id"] and (dept_id is None or db.session.get(Department, dept_id) is None):
+            errors["department_id"] = "Choose a valid department."
+        if form["semester"] and (sem_val is None or not (1 <= sem_val <= MAX_SEMESTER)):
+            errors["semester"] = f"Semester must be between 1 and {MAX_SEMESTER}."
+        if form["section_id"]:
+            sec = db.session.get(Section, sec_id) if sec_id is not None else None
+            if sec is None:
+                errors["section_id"] = "Choose a valid section."
+            elif (dept_id and sec.department_id != dept_id) or (sem_val and sec.semester != sem_val):
+                errors["section_id"] = "That section belongs to a different department or semester."
+            else:
+                dept_id = sec.department_id
+                sem_val = sec.semester
+
         problems = password_problems(password)
         if problems:
             errors["password"] = " ".join(problems)
@@ -216,7 +245,15 @@ def register():
             errors["confirm"] = "The two passwords do not match."
 
         if not errors:
-            user = User(name=form["name"], email=form["email"], role="student")
+            user = User(
+                name=form["name"],
+                email=form["email"],
+                role="student",
+                roll_number=form["roll_number"] or None,
+                department_id=dept_id,
+                semester=sem_val,
+                section_id=sec_id,
+            )
             user.set_password(password)
             db.session.add(user)
             try:
@@ -229,7 +266,14 @@ def register():
                 flash("Account created. You can sign in now.", "success")
                 return redirect(url_for("auth.login", role="student"))
 
-    return render_template("register.html", errors=errors, form=form), (400 if errors else 200)
+    return render_template(
+        "register.html",
+        errors=errors,
+        form=form,
+        departments=departments,
+        sections=sections,
+        max_semester=MAX_SEMESTER,
+    ), (400 if errors else 200)
 
 
 @auth_bp.route("/change-password", methods=["GET", "POST"])
@@ -253,6 +297,7 @@ def change_password():
 
         if not errors:
             current_user.set_password(new_pw)
+            current_user.must_change_password = False
             current_user.session_version += 1   # sign every OTHER open session out
             try:
                 db.session.commit()

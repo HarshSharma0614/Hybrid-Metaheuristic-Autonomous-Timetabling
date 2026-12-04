@@ -67,6 +67,97 @@
         <a href="{{ url_for('admin.constraints') }}">Change weights</a></p>
     </fieldset>
 
+    <fieldset class="field opt-box" style="margin-top:1rem">
+      <legend>Optional ML Planning Assistance (Hard Rules Unchanged)</legend>
+      <p class="muted" style="margin-top:0">ML models are optional and default to OFF. When a model is unavailable or disabled, deterministic database counts and rule-based preferences are used automatically.
+        <a href="{{ url_for('admin.ml_center') }}">Manage ML models &amp; datasets</a></p>
+
+      <div class="field-row">
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" name="use_ml_enrollment" value="1" {{ 'checked' if settings.use_ml_enrollment }}>
+            <span>Use ML enrolment forecast for room capacity planning</span>
+          </label>
+          <div class="hint">
+            {% if ml_enr_artifact.ok %}
+              <span class="pill pill-ok">Model ready ({{ ml_enr_artifact.model_version }})</span>
+              Never drops below confirmed registrations.
+            {% elif ml_enr_artifact.is_stale %}
+              <span class="pill pill-warn">Retraining required</span> — {{ ml_enr_artifact.reason }}
+            {% else %}
+              <span class="pill pill-muted">Unavailable</span> — {{ ml_enr_artifact.reason }}
+            {% endif %}
+          </div>
+        </div>
+        <div class="field">
+          <label for="enrollment_buffer_pct">Safety buffer (%)</label>
+          <input id="enrollment_buffer_pct" name="enrollment_buffer_pct" type="number" min="0" max="50" step="1"
+                 value="{{ settings.enrollment_buffer_pct|round(0)|int }}" {{ 'class=has-error' if errors.enrollment_buffer_pct }}>
+          {% if errors.enrollment_buffer_pct %}
+            <div class="error-text">{{ errors.enrollment_buffer_pct }}</div>
+          {% else %}
+            <div class="hint">Added on top of ML enrolment predictions before room-capacity matching (default 10%).</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:.5rem">
+        <label class="check">
+          <input type="checkbox" name="use_ml_teacher_pref" value="1" {{ 'checked' if settings.use_ml_teacher_pref }}>
+          <span>Use ML faculty slot preference hints (soft penalty only)</span>
+        </label>
+        <div class="hint">
+          {% if ml_tp_artifact.ok %}
+            <span class="pill pill-ok">Model ready ({{ ml_tp_artifact.model_version }})</span>
+            Only influences Simulated Annealing soft score; never overrides hard availability or workload caps.
+          {% elif ml_tp_artifact.is_stale %}
+            <span class="pill pill-warn">Retraining required</span> — {{ ml_tp_artifact.reason }}
+          {% else %}
+            <span class="pill pill-muted">Unavailable</span> — {{ ml_tp_artifact.reason }}
+          {% endif %}
+        </div>
+      </div>
+
+      {% if enrollment_preview and enrollment_preview.get('items') %}
+        <details style="margin-top:.75rem">
+          <summary style="cursor:pointer; font-weight:600">Preview &amp; override planned class headcounts ({{ enrollment_preview['items']|length }} course-section pairs)</summary>
+          <p class="muted" style="margin:.4rem 0">Leave an override blank to use the planned value. Overrides never reduce capacity below confirmed registrations.</p>
+          <div class="table-wrap" style="max-height:260px; overflow-y:auto">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Course</th>
+                  <th>Section</th>
+                  <th>Confirmed</th>
+                  <th>ML Forecast</th>
+                  <th>Planned</th>
+                  <th>Source</th>
+                  <th>Admin Override</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in enrollment_preview['items'][:40] %}
+                  <tr>
+                    <td><b>{{ item.course_code }}</b></td>
+                    <td>{{ item.section_label }}</td>
+                    <td>{{ item.confirmed }}</td>
+                    <td>{{ item.raw_forecast if item.raw_forecast is not none else '—' }}</td>
+                    <td><b>{{ item.planned_students }}</b></td>
+                    <td><span class="pill pill-muted">{{ item.source }}</span></td>
+                    <td>
+                      <input type="number" min="0" max="5000" style="width:90px"
+                             name="enr_override_{{ item.course_id }}_{{ item.section_id }}"
+                             placeholder="{{ item.planned_students }}">
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      {% endif %}
+    </fieldset>
+
     <div class="form-actions">
       <button class="btn btn-primary" type="submit" {{ 'disabled' if blocked or running }}>
         <i data-lucide="wand-sparkles"></i> Generate timetable

@@ -24,6 +24,36 @@
         {% if errors.email %}<div class="error-text">{{ errors.email }}</div>{% endif %}
       </div>
       <div class="field">
+        <label for="roll_number">Roll / Enrolment number <span class="muted">(optional)</span></label>
+        <input id="roll_number" name="roll_number" value="{{ form.roll_number }}" autocomplete="off"
+               placeholder="e.g. 2026CSE001" {{ 'class=has-error' if errors.roll_number }}>
+        {% if errors.roll_number %}<div class="error-text">{{ errors.roll_number }}</div>{% endif %}
+      </div>
+      {% if departments %}
+      <div class="field">
+        <label for="department_id">Department <span class="muted">(optional)</span></label>
+        <select id="department_id" name="department_id">
+          <option value="">Select department...</option>
+          {% for d in departments %}
+            <option value="{{ d.id }}" {{ 'selected' if form.department_id|string == d.id|string }}>{{ d.code }} - {{ d.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.department_id %}<div class="error-text">{{ errors.department_id }}</div>{% endif %}
+      </div>
+      {% endif %}
+      {% if sections %}
+      <div class="field">
+        <label for="section_id">Section <span class="muted">(optional)</span></label>
+        <select id="section_id" name="section_id">
+          <option value="">Assign later...</option>
+          {% for s in sections %}
+            <option value="{{ s.id }}" {{ 'selected' if form.section_id|string == s.id|string }}>{{ s.label }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.section_id %}<div class="error-text">{{ errors.section_id }}</div>{% endif %}
+      </div>
+      {% endif %}
+      <div class="field">
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="new-password" required
                {{ 'class=has-error' if errors.password }}>

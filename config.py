@@ -13,26 +13,43 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
 
+def _load_dotenv(env_path=BASE_DIR / ".env"):
+    """Load KEY=VALUE pairs from local .env (if present) without overwriting real env vars."""
+    if not env_path.exists():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key:
+                os.environ.setdefault(key, val)
+    except OSError:
+        pass
+
+
+_load_dotenv()
+
+
 def _env_flag(name, default="0"):
     """Read an environment variable such as ALLOW_REGISTRATION=1 as True/False."""
     return os.environ.get(name, default).strip().lower() in ("1", "true", "yes", "on")
 
 
 def _load_secret_key():
-    """Return a stable secret key without hard-coding one in the source code."""
-    from_env = os.environ.get("SECRET_KEY")
+    """
+    Read SECRET_KEY from the environment (recommended for all deployments).
+    Never writes secrets to disk automatically so `instance/secret_key.txt`
+    cannot be accidentally bundled into a distributable archive.
+    """
+    from_env = (os.environ.get("SECRET_KEY") or "").strip()
     if from_env:
         return from_env
-
-    instance_dir = BASE_DIR / "instance"
-    instance_dir.mkdir(exist_ok=True)
-    key_file = instance_dir / "secret_key.txt"
-    if key_file.exists():
-        return key_file.read_text().strip()
-
-    new_key = secrets.token_hex(32)
-    key_file.write_text(new_key)
-    return new_key
+    # Ephemeral per-process random key for local development / tests when SECRET_KEY is unset
+    return secrets.token_hex(32)
 
 
 class Config:
@@ -56,13 +73,19 @@ class Config:
     WTF_CSRF_TIME_LIMIT = None
 
     # File handling
-    MAX_CONTENT_LENGTH = 5 * 1024 * 1024    # reject uploads above 5 MB
+    MAX_CONTENT_LENGTH = 25 * 1024 * 1024   # allow up to 25 MB for multi-file ML dataset batches
+    ML_MAX_FILE_BYTES = 15 * 1024 * 1024    # per uploaded dataset file limit (15 MB)
+    ML_MAX_BATCH_FILES = 10                 # max files in one ML Data Center upload batch
+    ML_MAX_ROWS = 250_000                   # max rows per uploaded institutional file
+    ML_MAX_COLS = 150                       # max columns per uploaded file
     UPLOAD_FOLDER = str(BASE_DIR / "uploads")
     EXPORT_FOLDER = str(BASE_DIR / "exports")
 
     # Feature switches (all controlled by environment variables)
     ALLOW_REGISTRATION = _env_flag("ALLOW_REGISTRATION", "0")
-    DEBUG = _env_flag("FLASK_DEBUG", "1")
+    DEBUG = _env_flag("FLASK_DEBUG", "0")
+    TIMEZONE = os.environ.get("APP_TIMEZONE", "Asia/Kolkata")
+    FORCE_DEFAULT_PASSWORD_CHANGE = _env_flag("FORCE_DEFAULT_PASSWORD_CHANGE", "0")
 
     # Solver settings
     SOLVER_SYNC = False        # False = run in a background thread so the page can show progress
@@ -82,6 +105,15 @@ class Config:
     MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
     MAIL_FROM = os.environ.get("MAIL_FROM", "") or os.environ.get("MAIL_USERNAME", "")
+
+
+class ProductionConfig(Config):
+    """Hardened settings for production WSGI deployment behind HTTPS."""
+
+    DEBUG = False
+    TESTING = False
+    SESSION_COOKIE_SECURE = _env_flag("SESSION_COOKIE_SECURE", "1")
+    PREFERRED_URL_SCHEME = "https"
 
 
 class TestConfig(Config):

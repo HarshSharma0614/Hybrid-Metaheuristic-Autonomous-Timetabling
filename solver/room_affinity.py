@@ -14,7 +14,7 @@ It does nothing when no classroom is linked to a campus building (e.g. the old s
 from collections import defaultdict
 
 from models import Building, Classroom
-from solver.problem import Assignment
+from solver.problem import Assignment, effective_students
 
 BIG = 10 ** 6
 
@@ -98,14 +98,15 @@ def tidy_rooms(problem, assignments, homes):
         cost = []
         for a in group:
             course = problem.courses[a.course_id]
+            needed = effective_students(problem, a.course_id, a.section_id)
             row = []
             for room in cols:
-                if room.room_type != course.room_type or room.capacity < course.students:
+                if room.room_type != course.room_type or room.capacity < needed:
                     row.append(BIG)
                     continue
                 home = homes.get(room.id, -1)
                 score = 0 if home == course.department_id else (1 if home == 0 else 3)
-                row.append(score * 100 + (room.capacity - course.students) / 100.0)
+                row.append(score * 100 + (room.capacity - needed) / 100.0)
             cost.append(row)
         choice = _hungarian(cost)
         if any(cost[i][c] >= BIG for i, c in enumerate(choice)):

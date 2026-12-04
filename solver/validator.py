@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 
 from solver.constraints import HARD_CONSTRAINTS
+from solver.problem import effective_students
 
 
 @dataclass
@@ -100,14 +101,23 @@ def validate(problem, assignments):
     clashes(by_section, 8, lambda i: f"Section {problem.sections[i].label}")
 
     # ---- Rules 4, 5, 7: room and teacher suitability ----
+    teacher_minutes = Counter()
     for a in usable:
         course, room, teacher = problem.courses[a.course_id], problem.rooms[a.room_id], problem.teachers[a.teacher_id]
-        if room.capacity < course.students:
-            add(4, f"{course.code} needs {course.students} seats but room {room.number} has {room.capacity}.")
+        needed = effective_students(problem, a.course_id, a.section_id)
+        if room.capacity < needed:
+            add(4, f"{course.code} ({section_label(a)}) needs {needed} seats but room {room.number} has {room.capacity}.")
         if room.room_type != course.room_type:
             add(5, f"{course.code} needs a {course.room_type} room but was given {room.room_type} room {room.number}.")
         if teacher.availability is not None and a.slot_id not in teacher.availability:
             add(7, f"{teacher.name} is not available at {slot_label(a.slot_id)} but teaches {course.code} then.")
+        teacher_minutes[a.teacher_id] += problem.slots[a.slot_id].duration_minutes
+
+    # ---- Rule 11: teacher weekly workload cap ----
+    for teacher_id, mins in teacher_minutes.items():
+        teacher = problem.teachers[teacher_id]
+        if teacher.max_weekly_hours is not None and mins > teacher.max_weekly_hours * 60:
+            add(11, f"{teacher.name} is scheduled for {mins / 60:.1f}h/week, exceeding their {teacher.max_weekly_hours}h cap.")
 
     # ---- Rule 6: exactly the required number of classes per (course, section) ----
     counts = Counter((a.course_id, a.section_id) for a in assignments)

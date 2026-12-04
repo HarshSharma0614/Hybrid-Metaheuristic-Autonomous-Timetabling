@@ -12,8 +12,10 @@ from flask_login import current_user
 from sqlalchemy import func
 
 from extensions import db, login_manager
-from models import (LEAVE_TYPES, ClassChangeRequest, Classroom, Department, LeaveRequest, Notification,
-                    Program, SubstituteAssignment, Teacher)
+from models import (DAYS, LEAVE_TYPES, ClassChangeRequest, Classroom, Department, LeaveRequest,
+                    Notification, Program, SubstituteAssignment, Teacher, TeacherSlotFeedback,
+                    TimeSlot)
+from ml.services.registry import pseudonymise_teacher
 from routes.crud_helpers import as_int
 from schedule_service import Schedule, day_name, monday_of
 from uploads import UploadError, delete_stored, save_document, save_profile_photo
@@ -340,3 +342,92 @@ def profile():
     return render_template("teacher/profile.html", teacher=t, errors=errors, subjects=subjects,
                            expertise=[x.course for x in t.expertise], hours=schedule.weekly_hours(t.id),
                            class_count=schedule.weekly_class_count(t.id)), (400 if errors else 200)
+
+
+# ------------------------------------------------------------------ explicit slot preference feedback (Module C)
+@teacher_bp.route("/slot-feedback", methods=["GET", "POST"])
+def slot_feedback():
+    """
+    Collect explicit faculty slot preferences (preferred/not-preferred + optional 1..5 Likert rating)
+    with pseudonymised `teacher_ref` and explicit consent notice for optional ML soft-preference scoring.
+    """
+    t = me()
+    slots = sorted(
+        TimeSlot.query.all(),
+        key=lambda s: (DAYS.index(s.day) if s.day in DAYS else 99, s.slot_index),
+    )
+    existing_by_slot = {
+        fb.timeslot_id: fb
+        for fb in TeacherSlotFeedback.query.filter_by(teacher_id=t.id).all()
+        if fb.timeslot_id is not None
+    }
+
+    if request.method == "POST":
+        if request.form.get("consent_acknowledged") != "1":
+            flash("Please acknowledge the voluntary consent notice before saving slot preferences.", "warning")
+            return redirect(url_for("teacher.slot_feedback"))
+
+        academic_year = (request.form.get("academic_year") or "2025-26").strip()[:20] or "2025-26"
+        term = (request.form.get("term") or "Current").strip()[:30] or "Current"
+        tref = pseudonymise_teacher(t.id)
+        saved = 0
+
+        for slot in slots:
+            choice = (request.form.get(f"pref_{slot.id}") or "").strip()
+            rating_raw = (request.form.get(f"rating_{slot.id}") or "").strip()
+            if choice not in ("0", "1"):
+                continue
+            label = int(choice)
+            rating = None
+            if rating_raw:
+                try:
+                    rv = int(rating_raw)
+                    if 1 <= rv <= 5:
+                        rating = rv
+                except ValueError:
+                    rating = None
+            start_min = slot.start_time.hour * 60 + slot.start_time.minute if slot.start_time else None
+
+            rec = existing_by_slot.get(slot.id)
+            if rec is None:
+                rec = TeacherSlotFeedback(
+                    teacher_id=t.id,
+                    teacher_ref=tref,
+                    timeslot_id=slot.id,
+                    academic_year=academic_year,
+                    term=term,
+                    day_of_week=slot.day,
+                    period_index=slot.slot_index,
+                    start_minute=start_min,
+                    preference_label=label,
+                    preference_rating=rating,
+                    feedback_source="teacher_portal",
+                    consent_acknowledged=True,
+                )
+                db.session.add(rec)
+            else:
+                rec.teacher_ref = tref
+                rec.academic_year = academic_year
+                rec.term = term
+                rec.day_of_week = slot.day
+                rec.period_index = slot.slot_index
+                rec.start_minute = start_min
+                rec.preference_label = label
+                rec.preference_rating = rating
+                rec.consent_acknowledged = True
+            saved += 1
+
+        db.session.commit()
+        if saved:
+            flash(f"Saved {saved} explicit slot preference rating(s). Thank you!", "success")
+        else:
+            flash("Select Preferred or Not Preferred on at least one time slot to submit feedback.", "info")
+        return redirect(url_for("teacher.slot_feedback"))
+
+    return render_template(
+        "teacher/slot_feedback.html",
+        teacher=t,
+        slots=slots,
+        existing=existing_by_slot,
+        teacher_ref=pseudonymise_teacher(t.id),
+    )

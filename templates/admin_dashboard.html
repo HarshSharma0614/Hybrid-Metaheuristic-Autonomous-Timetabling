@@ -1,291 +1,1056 @@
 {% extends "app_base.html" %}
 {% block title %}Admin dashboard - {{ app_name }}{% endblock %}
-{% block page_title %}Dashboard{% endblock %}
+{% block page_title %}Command Center{% endblock %}
 
 {% block content %}
-<div class="page-intro">
-  <h2>Welcome back, {{ current_user.name.split()[0] }}</h2>
-  <p>Here is where your timetable data stands right now.</p>
-</div>
+{% set total_steps = checklist|length %}
+{% set done_steps = checklist|selectattr(1)|list|length %}
+{% set setup_pct = ((done_steps * 100) // total_steps) if total_steps else 0 %}
 
+<div class="studio-shell">
+  {# ========================================================================
+     1. STUDIO COMMAND HEADER (Quantum Studio layout in Luminous Light)
+     ======================================================================== #}
+  <section class="studio-header" aria-label="Timetable studio command bar">
+    <div class="studio-header-top">
+      <div>
+        <div class="studio-brand-title">
+          <h2>{{ app_name|upper }} STUDIO</h2>
+          <span class="studio-hybrid-tag">CP-SAT + SA HYBRID</span>
+          <span class="hero-clock-pill"><i data-lucide="clock"></i> <span data-live-clock>{{ today_name }}</span></span>
+        </div>
+        <p class="studio-subtitle">
+          Welcome back, {{ current_user.name.split()[0] }} <span class="wave-hand" aria-hidden="true">&#x1F44B;</span> &middot;
+          Monitor real university schedules, solver convergence, room load surfaces, and faculty operations.
+        </p>
+      </div>
 
-{# ---------- KPI row: every number is a real query in routes/admin.py ---------- #}
-<div class="dash-kpi-row">
-  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-cyan)">
-    <div class="kpi-icon"><i data-lucide="calendar-check"></i></div>
-    <b data-count="{{ stats.entries }}">{{ stats.entries }}</b>
-    <span class="kpi-label">Total classes</span>
-  </div>
-  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-purple)">
-    <div class="kpi-icon"><i data-lucide="users"></i></div>
-    <b data-count="{{ stats.teachers }}">{{ stats.teachers }}</b>
-    <span class="kpi-label">Teachers</span>
-  </div>
-  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-amber)">
-    <div class="kpi-icon"><i data-lucide="door-open"></i></div>
-    <b data-count="{{ stats.rooms }}">{{ stats.rooms }}</b>
-    <span class="kpi-label">Rooms</span>
-  </div>
-  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-lime)">
-    <div class="kpi-icon"><i data-lucide="graduation-cap"></i></div>
-    <b data-count="{{ enrolled_students }}">{{ enrolled_students }}</b>
-    <span class="kpi-label">Enrolled students</span>
-  </div>
-  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-lime)">
-    <div class="kpi-icon"><i data-lucide="sparkles"></i></div>
-    {% if quality %}<b data-count="{{ quality.score }}">{{ quality.score }}</b>{% else %}<b class="is-text">-</b>{% endif %}
-    <span class="kpi-label">Timetable quality</span>
-  </div>
-  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-cyan)">
-    <div class="kpi-icon"><i data-lucide="shield-check"></i></div>
-    {% if conflicts is none %}<b class="is-text">No run yet</b>
-    {% elif conflicts is string %}<b class="is-text">{{ conflicts }}</b>
-    {% else %}<b data-count="{{ conflicts }}">{{ conflicts }}</b>{% endif %}
-    <span class="kpi-label">Conflicts</span>
-    {% if conflicts is not none and conflicts is not string %}<small class="muted" style="font-size:0.72rem">In the latest run</small>{% endif %}
-  </div>
-  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-purple)">
-    <div class="kpi-icon"><i data-lucide="percent"></i></div>
-    {% if room_utilization is none %}<b class="is-text">-</b>{% else %}<b data-count="{{ room_utilization }}">{{ room_utilization }}</b>{% endif %}
-    <span class="kpi-label">Room utilization</span>
-  </div>
-  <div class="card glass dash-card kpi-card" style="--kpi-color: var(--accent-amber)">
-    <div class="kpi-icon"><i data-lucide="timer"></i></div>
-    {% if last_generation and last_generation.runtime_seconds is not none %}
-      <b class="is-text">{{ '%.1f'|format(last_generation.runtime_seconds) }}s</b>
-    {% else %}<b class="is-text">-</b>{% endif %}
-    <span class="kpi-label">Generation time</span>
-  </div>
-</div>
+      <div class="studio-header-controls">
+        <button type="button" class="cmd-search-btn" data-cmd-open>
+          <i data-lucide="search"></i>
+          <span>Jump to pages, tools...</span>
+          <kbd>Ctrl + K</kbd>
+        </button>
 
-{# ---------- Row 1: Quality (30%) / Today's Schedule (40%) / Activity + Next class (30%) ---------- #}
-<div class="dash-row-asym">
-  <section class="card glass dash-card quality-panel" aria-labelledby="quality-title">
-    {% if quality %}
-      {% set circumference = 402 %}
-      {% set offset = circumference - (circumference * quality.score / 100) %}
-      <div class="quality-gauge">
-        <svg viewBox="0 0 148 148">
-          <circle class="track" cx="74" cy="74" r="64"></circle>
-          <circle class="value q-{{ 'good' if quality.band == 'good' else ('warn' if quality.band == 'warn' else 'bad') }}"
-                  cx="74" cy="74" r="64" style="stroke-dashoffset: {{ offset }}"></circle>
-        </svg>
-        <div class="quality-gauge-label">
-          <b data-count="{{ quality.score }}">{{ quality.score }}</b>
-          <span>/ 100</span>
+        <button type="button" class="studio-sound-btn" id="studio-sound-btn" aria-pressed="false" title="Enable UI synth audio">
+          <i data-lucide="volume-2"></i>
+        </button>
+
+        <div class="studio-status-box">
+          <span class="studio-status-label">SOLVER</span>
+          <span class="studio-status-val">
+            <span class="ping-dot"></span>
+            {{ solver_meta.status }}
+          </span>
         </div>
       </div>
-      <div>
-        <h3 id="quality-title">Timetable quality</h3>
-        <ul class="quality-breakdown">
-          {% for item in quality.breakdown[:6] %}
-            <li class="{{ item.status }}">
-              <i data-lucide="{{ 'circle-check' if item.status == 'ok' else ('triangle-alert' if item.status == 'warn' else 'circle-x') }}"></i>
-              <span>{{ item.text }}</span>
+    </div>
+
+    <div class="studio-header-actions">
+      <div class="studio-action-pills">
+        <a class="studio-pill-btn" style="--pill-c: #006A63" href="{{ url_for('campus.index') }}">
+          <i data-lucide="map"></i> 3D Campus Map
+        </a>
+        <a class="studio-pill-btn" style="--pill-c: #15803D" href="{{ url_for('admin.exports') }}">
+          <i data-lucide="file-spreadsheet"></i> Export Excel
+        </a>
+        <a class="studio-pill-btn" style="--pill-c: #0051AF" href="{{ url_for('admin.analytics') }}">
+          <i data-lucide="chart-column"></i> Full Analytics
+        </a>
+        <a class="studio-pill-btn" style="--pill-c: #B45309" href="{{ url_for('admin.whatif_home') }}">
+          <i data-lucide="git-branch"></i> What-If Lab
+        </a>
+      </div>
+
+      <div class="studio-action-pills">
+        <a class="studio-pill-btn" style="--pill-c: #9B2F00" href="{{ url_for('admin.timetable') }}">
+          <i data-lucide="calendar-days"></i> Open Timetable
+        </a>
+        <a class="studio-pill-btn is-primary" href="{{ url_for('admin.generate') }}">
+          <i data-lucide="play"></i> Generate Timetable
+        </a>
+      </div>
+    </div>
+  </section>
+
+  {# ========================================================================
+     2. STUDIO MODE TABS BAR + LAUNCH 3D TOPOLOGY CORE
+     ======================================================================== #}
+  <div class="studio-tabs-bar" role="tablist" aria-label="Dashboard studio views">
+    <div class="studio-tabs-list">
+      <button type="button" class="studio-tab is-active" role="tab" aria-selected="true"
+              data-studio-tab="command" style="--tab-grad: linear-gradient(135deg, #9B2F00, #C2410C)">
+        <i data-lucide="cpu"></i> Scheduling Command Center
+      </button>
+      <button type="button" class="studio-tab" role="tab" aria-selected="false"
+              data-studio-tab="surface-lab" style="--tab-grad: linear-gradient(135deg, #006A63, #0051AF)">
+        <i data-lucide="box"></i> 3D Load Surface &amp; Matrix Lab
+      </button>
+      <button type="button" class="studio-tab" role="tab" aria-selected="false"
+              data-studio-tab="operations" style="--tab-grad: linear-gradient(135deg, #B45309, #9B2F00)">
+        <i data-lucide="sliders-horizontal"></i> Operations &amp; Quick Control
+      </button>
+    </div>
+
+    <button type="button" class="studio-pill-btn" style="--pill-c: #006A63" data-holo-open>
+      <i data-lucide="orbit"></i> Launch 3D Topology Core
+    </button>
+  </div>
+
+  {# ========================================================================
+     TAB 1: SCHEDULING COMMAND CENTER (Main Live Overview)
+     ======================================================================== #}
+  <div class="studio-tab-panel is-active" data-studio-panel="command">
+
+    {# ---- 6-Column High-Density Studio KPI Strip ---- #}
+    <div class="studio-kpi-strip">
+      <a class="studio-card studio-kpi sg-cyan" href="{{ url_for('admin.timetable') }}">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="studio-kpi-top">
+          <div class="studio-kpi-ico"><i data-lucide="calendar-check"></i></div>
+          <span class="sc-badge sc-badge-live"><span class="ping-dot"></span> ACTIVE</span>
+        </div>
+        <div>
+          <div class="studio-kpi-lbl">Scheduled Classes</div>
+          <div class="studio-kpi-val" data-count="{{ stats.entries }}">{{ stats.entries }}</div>
+          <div class="studio-kpi-sub">{{ stats.courses }} courses &middot; {{ stats.sections }} sections</div>
+        </div>
+      </a>
+
+      <a class="studio-card studio-kpi sg-purple" href="{{ url_for('admin.analytics') }}">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="studio-kpi-top">
+          <div class="studio-kpi-ico"><i data-lucide="sparkles"></i></div>
+          <span class="sc-badge">SCORE</span>
+        </div>
+        <div>
+          <div class="studio-kpi-lbl">Timetable Quality</div>
+          <div class="studio-kpi-val">{% if quality %}<span data-count="{{ quality.score }}">{{ quality.score }}</span><small style="font-size:0.75rem">/100</small>{% else %}-{% endif %}</div>
+          <div class="studio-kpi-sub">{% if solver_meta.drop_pct is not none %}-{{ solver_meta.drop_pct }}% SA penalty drop{% else %}Run solver to score{% endif %}</div>
+        </div>
+      </a>
+
+      <a class="studio-card studio-kpi sg-emerald" href="{{ url_for('admin.generations_list') }}">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="studio-kpi-top">
+          <div class="studio-kpi-ico"><i data-lucide="shield-check"></i></div>
+          <span class="sc-badge {{ 'sc-badge-danger' if conflicts is string else 'sc-badge-live' }}">
+            {{ 'CHECK' if conflicts is string else 'VALIDATED' }}
+          </span>
+        </div>
+        <div>
+          <div class="studio-kpi-lbl">Hard Conflicts</div>
+          <div class="studio-kpi-val">
+            {% if conflicts is none %}No run yet
+            {% elif conflicts is string %}{{ conflicts }}
+            {% else %}<span data-count="{{ conflicts }}">{{ conflicts }}</span>{% endif %}
+          </div>
+          <div class="studio-kpi-sub">In the latest run</div>
+        </div>
+      </a>
+
+      <a class="studio-card studio-kpi sg-indigo" href="{{ url_for('admin.campus_view') }}">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="studio-kpi-top">
+          <div class="studio-kpi-ico"><i data-lucide="door-open"></i></div>
+          <span class="sc-badge">SPACES</span>
+        </div>
+        <div>
+          <div class="studio-kpi-lbl">Room Utilization</div>
+          <div class="studio-kpi-val">{% if room_utilization is none %}-{% else %}<span data-count="{{ room_utilization }}">{{ room_utilization }}</span>%{% endif %}</div>
+          <div class="studio-kpi-sub">{{ stats.rooms }} rooms &middot; {{ stats.timeslots }} slots</div>
+        </div>
+      </a>
+
+      <a class="studio-card studio-kpi sg-pink" href="{{ url_for('admin.faculty_list') }}">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="studio-kpi-top">
+          <div class="studio-kpi-ico"><i data-lucide="users"></i></div>
+          <span class="sc-badge">CAMPUS</span>
+        </div>
+        <div>
+          <div class="studio-kpi-lbl">Faculty &amp; Students</div>
+          <div class="studio-kpi-val" data-count="{{ stats.teachers }}">{{ stats.teachers }}</div>
+          <div class="studio-kpi-sub">{{ enrolled_students }} enrolled students</div>
+        </div>
+      </a>
+
+      <a class="studio-card studio-kpi sg-amber" href="{{ url_for('admin.generations_list') }}">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="studio-kpi-top">
+          <div class="studio-kpi-ico"><i data-lucide="timer"></i></div>
+          <span class="sc-badge">SPEED</span>
+        </div>
+        <div>
+          <div class="studio-kpi-lbl">Generation Time</div>
+          <div class="studio-kpi-val">
+            {% if last_generation and last_generation.runtime_seconds is not none %}
+              {{ '%.1f'|format(last_generation.runtime_seconds) }}s
+            {% else %}-{% endif %}
+          </div>
+          <div class="studio-kpi-sub">
+            {% if solver_meta.sa_iterations %}{{ "{:,}".format(solver_meta.sa_iterations) }} SA iters{% else %}{{ stats.departments }} departments{% endif %}
+          </div>
+        </div>
+      </a>
+    </div>
+
+    {# ---- ROW 1 (12-Col): 8-Col Hybrid Scheduling Pipeline + 4-Col Quality Control Ring ---- #}
+    <div class="s-grid-12">
+      <section class="studio-card sg-purple s-col-8" aria-labelledby="pipeline-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap">
+            <span class="sc-dot"></span>
+            <h3 class="sc-title" id="pipeline-title">Hybrid Scheduling Pipeline</h3>
+            <span class="sc-badge sc-badge-live"><span class="ping-dot"></span> {{ 'PUBLISHED' if has_timetable else 'READY' }}</span>
+          </div>
+
+          {# Real 5-Stage Solver Stepper computed from DB state #}
+          <div class="pipeline-steps">
+            <span class="p-step {{ 'is-done' if done_steps >= 6 else 'is-active' }}">
+              <span class="p-num">{{ '✓' if done_steps >= 6 else '1' }}</span> DATA SETUP
+            </span>
+            <span class="p-arrow">&rarr;</span>
+            <span class="p-step {{ 'is-done' if has_timetable else ('is-active' if done_steps >= 6 else '') }}">
+              <span class="p-num">{{ '✓' if has_timetable else '2' }}</span> CP-SAT
+            </span>
+            <span class="p-arrow">&rarr;</span>
+            <span class="p-step {{ 'is-done' if solver_meta.sa_iterations else '' }}">
+              <span class="p-num">{{ '✓' if solver_meta.sa_iterations else '3' }}</span> ANNEALING
+            </span>
+            <span class="p-arrow">&rarr;</span>
+            <span class="p-step {{ 'is-done' if conflicts == 0 else '' }}">
+              <span class="p-num">{{ '✓' if conflicts == 0 else '4' }}</span> VALIDATOR
+            </span>
+            <span class="p-arrow">&rarr;</span>
+            <span class="p-step {{ 'is-active' if has_timetable else '' }}">
+              <span class="p-num">5</span> LIVE
+            </span>
+          </div>
+        </div>
+
+        <div class="pipeline-body">
+          {# Left Box: Real University Input Data + Mini Live Canvases #}
+          <div class="pipeline-box">
+            <div>
+              <div class="pipeline-box-head">
+                <span>Input Entities</span>
+                <span class="sc-badge" style="padding:0.1rem 0.45rem;font-size:0.62rem">SQLite Live</span>
+              </div>
+              <div class="input-stat-row"><span>Departments</span><b>{{ stats.departments }}</b></div>
+              <div class="input-stat-row"><span>Courses</span><b>{{ stats.courses }}</b></div>
+              <div class="input-stat-row"><span>Sections</span><b>{{ stats.sections }}</b></div>
+              <div class="input-stat-row"><span>Classrooms</span><b>{{ stats.rooms }}</b></div>
+              <div class="input-stat-row"><span>Time Slots</span><b>{{ stats.timeslots }}</b></div>
+            </div>
+            <div class="mini-canvas-pair">
+              <div class="mini-canvas-box">
+                <span>Daily Wave</span>
+                <canvas id="mini-wave-canvas" width="110" height="54"></canvas>
+              </div>
+              <div class="mini-canvas-box">
+                <span>3D Matrix</span>
+                <canvas id="mini-cube-canvas" width="110" height="54"></canvas>
+              </div>
+            </div>
+          </div>
+
+          {# Center Box: Interactive SVG Solver Flow Circuit Diagram #}
+          <div class="pipeline-box">
+            <div class="pipeline-box-head">
+              <span>OR-Tools CP-SAT &rarr; Simulated Annealing Flow</span>
+              <span style="font-family:var(--font-mono);color:var(--primary)">Click any node</span>
+            </div>
+            <div class="circuit-svg-wrap">
+              <svg class="circuit-svg" viewBox="0 0 480 205" fill="none" role="img" aria-label="Hybrid timetable solver circuit diagram">
+                <defs>
+                  <linearGradient id="wireGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#006A63"/>
+                    <stop offset="50%" stop-color="#9B2F00"/>
+                    <stop offset="100%" stop-color="#0051AF"/>
+                  </linearGradient>
+                </defs>
+
+                {# 5 Horizontal Constraint Wires #}
+                {% set wires = [
+                  (28, "COURSES", stats.courses, "#006A63"),
+                  (66, "TEACHERS", stats.teachers, "#9B2F00"),
+                  (104, "ROOMS", stats.rooms, "#0051AF"),
+                  (142, "SECTIONS", stats.sections, "#15803D"),
+                  (180, "SLOTS", stats.timeslots, "#B45309")
+                ] %}
+                {% for y, lbl, val, col in wires %}
+                  <text x="4" y="{{ y + 4 }}" fill="#59413A" font-size="9" font-weight="700" font-family="JetBrains Mono, monospace">{{ lbl }}</text>
+                  <line x1="62" y1="{{ y }}" x2="430" y2="{{ y }}" stroke="rgba(155,47,0,0.22)" stroke-width="1.6"/>
+                  {# Traveling glowing data dot along each wire #}
+                  <circle r="3.2" fill="{{ col }}">
+                    <animateMotion dur="{{ 2.2 + loop.index0 * 0.35 }}s" repeatCount="indefinite" path="M 62 {{ y }} L 430 {{ y }}"/>
+                  </circle>
+                  {# Input count pill #}
+                  <rect x="72" y="{{ y - 11 }}" width="34" height="22" rx="6" fill="#ffffff" stroke="{{ col }}" stroke-width="1.4"/>
+                  <text x="89" y="{{ y + 3.5 }}" text-anchor="middle" fill="#261814" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">{{ val }}</text>
+                  {# Output measurement gauge #}
+                  <g transform="translate(432, {{ y - 10 }})">
+                    <rect width="26" height="20" rx="5" fill="#ffffff" stroke="#E1BFB5" stroke-width="1.1"/>
+                    <path d="M 4 14 Q 13 5 22 14" stroke="{{ col }}" stroke-width="1.4" fill="none"/>
+                    <line x1="13" y1="14" x2="18" y2="7" stroke="#261814" stroke-width="1.3"/>
+                  </g>
+                {% endfor %}
+
+                {# Vertical Entangling Constraint Couplers #}
+                <line x1="175" y1="28" x2="175" y2="180" stroke="#9B2F00" stroke-width="1.8" stroke-dasharray="4 3"/>
+                <line x1="275" y1="28" x2="275" y2="180" stroke="#006A63" stroke-width="1.8" stroke-dasharray="4 3"/>
+                <line x1="365" y1="28" x2="365" y2="180" stroke="#15803D" stroke-width="1.8" stroke-dasharray="4 3"/>
+
+                {# Clickable Stage Blocks #}
+                <g class="circuit-node" data-circuit-node="CP-SAT Solver: {{ solver_meta.status }} • {{ solver_meta.variables or 0 }} vars • {{ solver_meta.classes_to_place }} classes • {{ solver_meta.wall_time or 0 }}s">
+                  <rect x="142" y="54" width="66" height="98" rx="12" fill="#FFECE7" stroke="#9B2F00" stroke-width="1.8"/>
+                  <text x="175" y="96" text-anchor="middle" fill="#9B2F00" font-size="10.5" font-weight="800" font-family="Space Grotesk, sans-serif">CP-SAT</text>
+                  <text x="175" y="112" text-anchor="middle" fill="#59413A" font-size="8.5" font-family="JetBrains Mono, monospace">{{ solver_meta.variables or stats.entries }} vars</text>
+                  <text x="175" y="126" text-anchor="middle" fill="#15803D" font-size="8" font-weight="700" font-family="JetBrains Mono, monospace">{{ solver_meta.wall_time or '0.0' }}s</text>
+                </g>
+
+                <g class="circuit-node" data-circuit-node="Simulated Annealing: {{ solver_meta.sa_iterations or 0 }} iters • {{ solver_meta.sa_improved or 0 }} improvements • Penalty {{ solver_meta.before_total or '-' }} → {{ solver_meta.after_total or '-' }}">
+                  <rect x="238" y="42" width="74" height="122" rx="12" fill="#E6F8F6" stroke="#006A63" stroke-width="1.8"/>
+                  <text x="275" y="92" text-anchor="middle" fill="#006A63" font-size="10" font-weight="800" font-family="Space Grotesk, sans-serif">ANNEAL</text>
+                  <text x="275" y="108" text-anchor="middle" fill="#59413A" font-size="8.5" font-family="JetBrains Mono, monospace">{{ solver_meta.sa_iterations or 0 }} it</text>
+                  <text x="275" y="124" text-anchor="middle" fill="#C2410C" font-size="8.5" font-weight="700" font-family="JetBrains Mono, monospace">{% if solver_meta.drop_pct is not none %}-{{ solver_meta.drop_pct }}%{% else %}OPT{% endif %}</text>
+                </g>
+
+                <g class="circuit-node" data-circuit-node="Hard Rule Validator: {{ conflicts if conflicts is not none else 'Pending' }} violations • Soft Penalty: {{ soft_score if soft_score is not none else '-' }}">
+                  <rect x="334" y="66" width="62" height="74" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="1.8"/>
+                  <text x="365" y="98" text-anchor="middle" fill="#14532D" font-size="9.5" font-weight="800" font-family="Space Grotesk, sans-serif">VALID</text>
+                  <text x="365" y="115" text-anchor="middle" fill="#261814" font-size="9" font-weight="700" font-family="JetBrains Mono, monospace">{{ conflicts if conflicts is not none else '-' }}</text>
+                </g>
+              </svg>
+            </div>
+            <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--primary);padding-top:0.45rem;border-top:1px dashed var(--border)" id="circuit-selected-info">
+              {% if solver_meta.before_total is not none and solver_meta.after_total is not none %}
+                Penalty minimized: {{ solver_meta.before_total }} &rarr; {{ solver_meta.after_total }} (-{{ solver_meta.drop_pct }}%) &middot; {{ solver_meta.sa_improved or 0 }} improvements
+              {% else %}
+                Click CP-SAT, ANNEAL, or VALID above to inspect real solver parameters.
+              {% endif %}
+            </div>
+          </div>
+
+          {# Right Box: Real Department Schedule Distribution #}
+          <div class="pipeline-box">
+            <div>
+              <div class="pipeline-box-head">
+                <span>Dept Share</span>
+                <span style="font-family:var(--font-mono);color:var(--accent-purple)">{{ dept_share|length }} depts</span>
+              </div>
+              {% if dept_share %}
+                {% set dept_grads = [
+                  "linear-gradient(90deg, #9B2F00, #C2410C)",
+                  "linear-gradient(90deg, #006A63, #0051AF)",
+                  "linear-gradient(90deg, #15803D, #006A63)",
+                  "linear-gradient(90deg, #B45309, #C2410C)",
+                  "linear-gradient(90deg, #0051AF, #0069DE)",
+                  "linear-gradient(90deg, #9B2F00, #B45309)"
+                ] %}
+                {% for d in dept_share[:6] %}
+                  <div class="dept-bar-item {{ 'is-top' if loop.first }}">
+                    <div class="dept-bar-top">
+                      <span><b>{{ d.code }}</b> <small class="muted">({{ d.classes }})</small></span>
+                      <strong>{{ d.percent }}%</strong>
+                    </div>
+                    <div class="dept-bar-track">
+                      <div class="dept-bar-fill" style="width: {{ d.percent }}%; background: {{ dept_grads[loop.index0 % 6] }}"></div>
+                    </div>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <p class="dash-empty" style="font-size:0.78rem">Publish a timetable to view department distribution.</p>
+              {% endif %}
+            </div>
+            <div style="text-align:center;font-family:var(--font-mono);font-size:0.66rem;padding:0.35rem;border-radius:9px;background:rgba(16,185,129,0.1);color:#047857;border:1px solid rgba(16,185,129,0.28)">
+              {% if soft_score is not none %}Soft penalty: {{ '%g'|format(soft_score) }}{% else %}Awaiting first run{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="sc-footer">
+          <span>Engine: <b style="color:var(--text)">Google OR-Tools CP-SAT + Simulated Annealing</b></span>
+          <span>
+            Variables: <b style="color:var(--primary)">{{ solver_meta.variables or 0 }}</b> &middot;
+            Classes: <b style="color:#0891b2">{{ solver_meta.classes_to_place }}</b> &middot;
+            Accepted Moves: <b style="color:#7c3aed">{{ solver_meta.sa_accepted or 0 }}</b>
+          </span>
+        </div>
+      </section>
+
+      {# ---- Right 4-Col: Quality Radial Orbital Control Card ---- #}
+      <section class="studio-card sg-cyan s-col-4" aria-labelledby="quality-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <h3 class="sc-title" id="quality-title"><span class="sc-dot"></span> Timetable Quality</h3>
+          <span class="sc-badge {{ 'sc-badge-live' if has_timetable else 'sc-badge-warn' }}">
+            {{ 'PUBLISHED' if has_timetable else 'PENDING' }}
+          </span>
+        </div>
+
+        <div class="run-meta-grid">
+          <div class="run-meta-item">
+            <small>Latest Run</small>
+            <b>{% if last_generation %}RUN-#{{ last_generation.id }}{% else %}None{% endif %}</b>
+          </div>
+          <div class="run-meta-item">
+            <small>Generated At</small>
+            <b>{% if last_generation %}{{ last_generation.generated_at.strftime('%d %b, %H:%M') }}{% else %}Never{% endif %}</b>
+          </div>
+          <div class="run-meta-item">
+            <small>Status</small>
+            <b style="color:{{ '#059669' if last_generation and last_generation.status == 'completed' else 'var(--warning)' }}">
+              {{ last_generation.status|upper if last_generation else 'IDLE' }}
+            </b>
+          </div>
+          <div class="run-meta-item">
+            <small>Next Class</small>
+            <b id="next-class-countdown" data-next-dt="{{ next_dt }}">{% if next_card %}--:--:--{% else %}None{% endif %}</b>
+          </div>
+        </div>
+
+        {# Orbital Particle Canvas + SVG Radial Quality Ring #}
+        {% set q_score = quality.score if quality else 0 %}
+        {% set circ = 351.86 %}
+        {% set q_offset = circ - (circ * q_score / 100) %}
+        <div class="orbital-gauge-wrap">
+          <canvas class="orbital-gauge-canvas" id="orbital-gauge-canvas" width="176" height="176"></canvas>
+          <svg class="orbital-gauge-svg" viewBox="0 0 146 146">
+            <defs>
+              <linearGradient id="studioRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#9B2F00"/>
+                <stop offset="50%" stop-color="#C2410C"/>
+                <stop offset="100%" stop-color="#006A63"/>
+              </linearGradient>
+            </defs>
+            <circle cx="73" cy="73" r="56" stroke="#FFE9E3" stroke-width="10" fill="none"></circle>
+            <circle cx="73" cy="73" r="56" stroke="url(#studioRingGrad)" stroke-width="10"
+                    stroke-dasharray="{{ circ }}" stroke-dashoffset="{{ q_offset }}"
+                    stroke-linecap="round" fill="none"
+                    style="transition:stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 0 8px rgba(155,47,0,0.35))"></circle>
+          </svg>
+          <div class="orbital-gauge-center">
+            <b data-count="{{ q_score }}">{{ q_score }}%</b>
+            <span>QUALITY</span>
+          </div>
+        </div>
+
+        <div style="margin-bottom:0.6rem">
+          <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:0.28rem">
+            <span class="muted">Setup Completion</span>
+            <strong class="font-mono" style="color:var(--primary)">{{ done_steps }} / {{ total_steps }} ({{ setup_pct }}%)</strong>
+          </div>
+          <div class="laser-progress"><div class="laser-progress-fill" style="width: {{ setup_pct }}%"></div></div>
+        </div>
+
+        <div class="mini-metrics-2x2">
+          <div class="mini-metric-tile">
+            <small>Soft Penalty</small>
+            <b>{% if soft_score is not none %}{{ '%g'|format(soft_score) }}{% else %}-{% endif %}</b>
+            <em>Lower is better</em>
+          </div>
+          <div class="mini-metric-tile">
+            <small>Pending Queue</small>
+            <b>{{ pending_ops.total }}</b>
+            <em style="color:{{ '#d97706' if pending_ops.total else '#059669' }}">{{ pending_ops.leaves }}L &middot; {{ pending_ops.changes }}C &middot; {{ pending_ops.swaps }}S</em>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('admin.generate') }}"><i data-lucide="wand-sparkles"></i> Run Solver</a>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.timetable') }}"><i data-lucide="eye"></i> Preview</a>
+        </div>
+      </section>
+    </div>
+
+    {# ---- ROW 2 (12-Col): 5-Col SA Convergence Graph + 4-Col 3D Surface + 3-Col Today's Feed ---- #}
+    <div class="s-grid-12">
+      <section class="studio-card sg-purple s-col-5" aria-labelledby="sa-chart-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <div>
+            <h3 class="sc-title" id="sa-chart-title"><span class="sc-dot"></span> Solver Convergence</h3>
+            <span class="sc-sub">Simulated Annealing Penalty vs Iteration (Real Trace)</span>
+          </div>
+          <select class="studio-select" id="sa-metric-filter" aria-label="Filter convergence curves">
+            <option value="all">All Curves</option>
+            <option value="best">Best Penalty</option>
+            <option value="current">Current Penalty</option>
+          </select>
+        </div>
+
+        <div class="graph-stage">
+          {% if studio_data.sa_trace|length >= 2 %}
+            <svg id="sa-convergence-svg" viewBox="0 0 500 210" preserveAspectRatio="none"></svg>
+            <div class="graph-tooltip" id="sa-convergence-tip" hidden></div>
+          {% else %}
+            <div class="empty-state" style="padding:2rem 1rem">
+              <p class="muted" style="margin:0">Run the optimizer to record a live convergence curve.</p>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="sc-footer">
+          <span style="color:#059669">
+            {% if solver_meta.before_total is not none %}
+              Start {{ solver_meta.before_total }} &rarr; Final {{ solver_meta.after_total }} (-{{ solver_meta.drop_pct }}%)
+            {% else %}No trace stored yet{% endif %}
+          </span>
+          <span>{{ studio_data.sa_trace|length }} trace checkpoints</span>
+        </div>
+      </section>
+
+      <section class="studio-card sg-cyan s-col-4" aria-labelledby="surface-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <div>
+            <h3 class="sc-title" id="surface-title"><span class="sc-dot"></span> 3D Load Surface</h3>
+            <span class="sc-sub">Real Day &times; Period Class Density Mesh</span>
+          </div>
+          <span class="sc-badge"><i data-lucide="move-3d" style="width:12px;height:12px"></i> Drag to Orbit</span>
+        </div>
+
+        <div class="graph-stage is-orbit">
+          {% if has_timetable %}
+            <canvas id="surface-3d-canvas"></canvas>
+            <div class="graph-hud-badge hud-top-right" id="surface-3d-peak">Computing peak...</div>
+            <div class="graph-hud-badge hud-bot-left">Drag canvas to rotate 3D mesh</div>
+          {% else %}
+            <div class="empty-state" style="padding:2rem 1rem">
+              <p class="muted" style="margin:0">Publish a timetable to plot the 3D load surface.</p>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="sc-footer">
+          <span>{{ studio_data.heatmap.days|length }} days &times; {{ studio_data.heatmap.rows|length }} periods</span>
+          <span>Real DB occupancy</span>
+        </div>
+      </section>
+
+      <section class="studio-card sg-emerald s-col-3" aria-labelledby="feed-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <div>
+            <h3 class="sc-title" id="feed-title"><span class="sc-dot"></span> Today's Schedule</h3>
+            <span class="sc-sub">{{ today_name }} &middot; {{ today_cards|length }} classes</span>
+          </div>
+          {% if next_card %}
+            <span class="sc-badge sc-badge-live">NEXT {{ next_card.start }}</span>
+          {% endif %}
+        </div>
+
+        <div class="studio-feed">
+          {% if today_cards %}
+            {% set feed_cols = ["#9B2F00", "#006A63", "#0051AF", "#15803D", "#C2410C", "#B45309"] %}
+            {% for c in today_cards[:10] %}
+              <div class="studio-feed-item" style="--feed-c: {{ feed_cols[loop.index0 % 6] }}">
+                <span class="feed-dot"></span>
+                <div style="min-width:0">
+                  <b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.course_name }}</b>
+                  <small>{{ c.teacher_name }} &middot; {{ c.room_number }} &middot; {{ c.department_code }}</small>
+                </div>
+                <span class="feed-time">{{ c.start }}</span>
+              </div>
+            {% endfor %}
+          {% elif recent_audits %}
+            {% for a in recent_audits %}
+              <div class="studio-feed-item">
+                <span class="feed-dot"></span>
+                <div>
+                  <b>{{ a.summary }}</b>
+                  <small>{{ a.actor_name }} &middot; {{ a.entity_type }}</small>
+                </div>
+                <span class="feed-time">{{ a.created_at.strftime('%H:%M') }}</span>
+              </div>
+            {% endfor %}
+          {% else %}
+            <p class="dash-empty" style="font-size:0.8rem">No classes scheduled on {{ today_name }}.</p>
+          {% endif %}
+        </div>
+
+        <div class="sc-footer">
+          <a href="{{ url_for('admin.timetable') }}" style="font-weight:700;text-decoration:none">Full timetable &rarr;</a>
+          {% if next_card %}<span>Next: {{ next_card.room_number }}</span>{% endif %}
+        </div>
+      </section>
+    </div>
+
+    {# ---- ROW 3 (12-Col): 6-Col Dept-Building Topology & Penalties + 6-Col Interactive Occupancy Matrix ---- #}
+    <div class="s-grid-12">
+      <section class="studio-card sg-indigo s-col-6" aria-labelledby="topo-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <div>
+            <h3 class="sc-title" id="topo-title"><span class="sc-dot"></span> Campus Allocation Network</h3>
+            <span class="sc-sub">Real Department &harr; Building Class Flow &amp; Soft Penalties</span>
+          </div>
+          <div class="seg-pills">
+            <button type="button" class="is-on" data-topo-toggle="network">Network</button>
+            <button type="button" data-topo-toggle="penalties">Before vs After</button>
+          </div>
+        </div>
+
+        <div data-topo-view="network">
+          <div class="graph-stage">
+            {% if has_timetable %}
+              <canvas id="topology-canvas"></canvas>
+              <div class="graph-hud-badge hud-top-left">{{ studio_data.topology.depts|length }} Depts &harr; {{ studio_data.topology.buildings|length }} Buildings</div>
+              <div class="graph-hud-badge hud-bot-left" id="topology-info">Hover a node to inspect real Dept &harr; Building allocations</div>
+            {% else %}
+              <div class="empty-state" style="padding:2rem 1rem"><p class="muted">No published allocation edges yet.</p></div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div data-topo-view="penalties" hidden>
+          <div class="graph-stage" style="padding:0.9rem;overflow-y:auto">
+            {% if studio_data.penalties %}
+              <div class="hbar-list" style="margin-top:0">
+                {% for p in studio_data.penalties %}
+                  {% set mx = [p.before, p.after, 1]|max %}
+                  <div class="hbar-row" style="padding:0.25rem 0.4rem">
+                    <div class="hbar-top" style="font-size:0.74rem">
+                      <span>{{ p.label }}</span>
+                      <strong class="font-mono"><span style="color:#BA1A1A">{{ p.before }}</span> &rarr; <span style="color:#15803D">{{ p.after }}</span></strong>
+                    </div>
+                    <div style="display:grid;gap:3px">
+                      <div class="hbar-track" style="height:6px"><div class="hbar-fill" style="width: {{ (100 * p.before / mx)|round }}%; background: linear-gradient(90deg, #BA1A1A, #C2410C)"></div></div>
+                      <div class="hbar-track" style="height:6px"><div class="hbar-fill" style="width: {{ (100 * p.after / mx)|round }}%; background: linear-gradient(90deg, #15803D, #006A63)"></div></div>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="empty-state"><p class="muted">No optimization breakdown available yet.</p></div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="sc-footer">
+          <span>{{ studio_data.topology.edges|length }} active dept-building links</span>
+          <span>Live packet simulation</span>
+        </div>
+      </section>
+
+      <section class="studio-card sg-cyan s-col-6" data-matrix-root aria-labelledby="matrix-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <div>
+            <h3 class="sc-title" id="matrix-title"><span class="sc-dot"></span> Day &times; Period Occupancy Matrix</h3>
+            <span class="sc-sub">Hover or click any slot to inspect live utilization</span>
+          </div>
+          <div class="seg-pills">
+            <button type="button" class="is-on" data-matrix-mode="room_pct">Rooms %</button>
+            <button type="button" data-matrix-mode="teacher_pct">Teachers %</button>
+            <button type="button" data-matrix-mode="classes">Classes</button>
+          </div>
+        </div>
+
+        {% if studio_data.heatmap.rows %}
+          <div class="studio-matrix-wrap">
+            <table class="studio-matrix">
+              <thead>
+                <tr>
+                  <th></th>
+                  {% for d in studio_data.heatmap.days %}
+                    <th>{{ d[:3]|upper }}</th>
+                  {% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in studio_data.heatmap.rows %}
+                  <tr>
+                    <th class="m-row-lbl">{{ row.label }}</th>
+                    {% for cell in row.cells %}
+                      <td>
+                        <button type="button" class="m-cell-btn"
+                                data-day="{{ cell.day }}"
+                                data-time="{{ row.label }}"
+                                data-classes="{{ cell.classes }}"
+                                data-room-pct="{{ cell.room_pct }}"
+                                data-teacher-pct="{{ cell.teacher_pct }}">
+                          {{ cell.room_pct }}%
+                        </button>
+                      </td>
+                    {% endfor %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="matrix-readout" data-matrix-readout>Hover any slot cell above.</div>
+        {% else %}
+          <p class="dash-empty">Publish a timetable to populate the Day &times; Period matrix.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    {# ---- ROW 4 (12-Col): 5-Col Run Checkpoints + 4-Col Resource Telemetry + 3-Col AI Quick Console ---- #}
+    <div class="s-grid-12">
+      <section class="studio-card sg-purple s-col-5" aria-labelledby="runs-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <h3 class="sc-title" id="runs-title"><span class="sc-dot"></span> Solver Runs &amp; Checkpoints</h3>
+          <span class="sc-badge">{{ recent_runs|length }} Saved</span>
+        </div>
+
+        {% if recent_runs %}
+          <div style="overflow-x:auto">
+            <table class="studio-table">
+              <thead>
+                <tr>
+                  <th>Run</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Soft Score</th>
+                  <th>Time</th>
+                  <th style="text-align:right">Open</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for g in recent_runs %}
+                  <tr>
+                    <td><b>#{{ g.id }}</b> {% if g.is_published %}<span style="color:#059669">&bull;</span>{% endif %}</td>
+                    <td>{{ g.generated_at.strftime('%d %b %H:%M') }}</td>
+                    <td>
+                      <span class="sc-badge {{ 'sc-badge-live' if g.status == 'completed' else ('sc-badge-danger' if g.status in ('failed','infeasible') else 'sc-badge-warn') }}" style="padding:0.1rem 0.45rem;font-size:0.62rem">
+                        {{ g.status|upper }}
+                      </span>
+                    </td>
+                    <td>{{ '%g'|format(g.soft_constraint_score) if g.soft_constraint_score is not none else '-' }}</td>
+                    <td>{{ '%.1f'|format(g.runtime_seconds) ~ 's' if g.runtime_seconds is not none else '-' }}</td>
+                    <td style="text-align:right">
+                      <a href="{{ url_for('admin.generations_detail', gen_id=g.id) }}" title="View run report" style="font-weight:700;text-decoration:none">Inspect &rarr;</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="dash-empty">No generation runs recorded yet.</p>
+        {% endif %}
+
+        <div class="sc-footer">
+          <span>Every run validated against hard rules</span>
+          <a href="{{ url_for('admin.generations_list') }}" style="font-weight:700;text-decoration:none">All runs &rarr;</a>
+        </div>
+      </section>
+
+      <section class="studio-card sg-blue s-col-4" aria-labelledby="res-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <h3 class="sc-title" id="res-title"><span class="sc-dot"></span> Resource &amp; Faculty Telemetry</h3>
+          <span class="sc-badge">Live DB</span>
+        </div>
+
+        {% if room_type_util %}
+          {% set r_grads = ["linear-gradient(90deg, #9B2F00, #C2410C)", "linear-gradient(90deg, #006A63, #15803D)", "linear-gradient(90deg, #0051AF, #0069DE)"] %}
+          <div class="hbar-list" style="margin-top:0;gap:0.55rem">
+            {% for r in room_type_util %}
+              <div class="hbar-row" style="padding:0.2rem 0.4rem">
+                <div class="hbar-top" style="font-size:0.78rem"><span>{{ r.label }}</span><strong class="font-mono">{{ r.percent }}%</strong></div>
+                <div class="hbar-track" style="height:8px"><div class="hbar-fill" style="width: {{ r.percent }}%; background: {{ r_grads[loop.index0 % 3] }}"></div></div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if teacher_workload %}
+          <div style="margin-top:0.7rem;padding-top:0.6rem;border-top:1px dashed var(--border)">
+            <div style="font-family:var(--font-space);font-size:0.66rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--muted);margin-bottom:0.35rem">Busiest Faculty</div>
+            {% for t in teacher_workload[:3] %}
+              <div class="hbar-row" style="padding:0.18rem 0.4rem">
+                <div class="hbar-top" style="font-size:0.76rem"><span>{{ t.name }}</span><strong class="font-mono">{{ t.classes }} cls</strong></div>
+                <div class="hbar-track" style="height:7px"><div class="hbar-fill" style="width: {{ t.percent }}%; background: linear-gradient(90deg, #C2410C, #B45309)"></div></div>
+              </div>
+            {% endfor %}
+          </div>
+        {% elif not room_type_util %}
+          <p class="dash-empty">No published timetable yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="studio-card sg-pink s-col-3 ai-mini-card" aria-labelledby="ai-mini-title">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+
+        <div class="sc-head">
+          <h3 class="sc-title" id="ai-mini-title"><span class="sc-dot"></span> Timetable AI</h3>
+          <span class="sc-badge sc-badge-live"><span class="ping-dot"></span> ONLINE</span>
+        </div>
+
+        <p class="muted" style="margin:0;font-size:0.78rem">Query your real database schedule in natural language.</p>
+        <form class="ai-mini-form" id="ai-mini-form" data-ask-url="{{ url_for('admin.ai_assistant_ask') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="text" name="question" maxlength="300" placeholder="e.g. Busiest teacher?">
+          <button class="btn btn-primary btn-sm" type="submit" aria-label="Ask AI"><i data-lucide="send"></i></button>
+        </form>
+        <p class="ai-mini-answer" id="ai-mini-answer" style="font-size:0.78rem">Try: "Which teacher has the highest idle time?"</p>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ai_assistant_home') }}">Full Assistant <i data-lucide="arrow-right"></i></a>
+      </section>
+    </div>
+  </div>
+
+  {# ========================================================================
+     TAB 2: 3D LOAD SURFACE & MATRIX LAB (Expanded Interactive Visualizers)
+     ======================================================================== #}
+  <div class="studio-tab-panel" data-studio-panel="surface-lab">
+    <div class="s-grid-12">
+      <section class="studio-card sg-cyan s-col-7">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="sc-head">
+          <div>
+            <h3 class="sc-title"><span class="sc-dot"></span> Interactive 3D Class Density Surface</h3>
+            <span class="sc-sub">Full-scale draggable Day &times; Period energy topography from published TimetableEntry rows</span>
+          </div>
+          <span class="sc-badge">Drag to Orbit 3D</span>
+        </div>
+        <div class="graph-stage is-tall is-orbit">
+          <canvas id="surface-3d-canvas-lab"></canvas>
+          <div class="graph-hud-badge hud-top-right" id="surface-3d-peak-lab">Peak slot</div>
+        </div>
+      </section>
+
+      <section class="studio-card sg-purple s-col-5">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="sc-head">
+          <div>
+            <h3 class="sc-title"><span class="sc-dot"></span> Weekly Scheduling Activity</h3>
+            <span class="sc-sub">Exact scheduled classes per weekday</span>
+          </div>
+        </div>
+        {% if has_timetable %}
+          <div class="activity-bars" style="height:230px">
+            {% for d in classes_per_day %}
+              <div class="activity-bar-col {{ 'is-today' if d.day == today_name }}">
+                <span class="activity-bar-count">{{ d.classes }}</span>
+                <div class="activity-bar-track"><div class="activity-bar-fill" style="height: {{ d.percent }}%"></div></div>
+                <small>{{ d.day[:3] }}</small>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="dash-empty">No timetable published yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="studio-card sg-indigo s-col-6">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="sc-head">
+          <h3 class="sc-title"><span class="sc-dot"></span> Department &harr; Building Flow Network</h3>
+          <span class="sc-badge">{{ studio_data.topology.edges|length }} Links</span>
+        </div>
+        <div class="graph-stage is-tall">
+          <canvas id="topology-canvas-lab"></canvas>
+          <div class="graph-hud-badge hud-bot-left" id="topology-info-lab">Hover any node to inspect classes</div>
+        </div>
+      </section>
+
+      <section class="studio-card sg-emerald s-col-6">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="sc-head">
+          <h3 class="sc-title"><span class="sc-dot"></span> Quality Breakdown Diagnostics</h3>
+          <span class="sc-badge">{{ quality.score ~ '/100' if quality else '-' }}</span>
+        </div>
+        {% if quality %}
+          <ul class="quality-breakdown">
+            {% for item in quality.breakdown %}
+              <li class="{{ item.status }}">
+                <i data-lucide="{{ 'circle-check' if item.status == 'ok' else ('triangle-alert' if item.status == 'warn' else 'circle-x') }}"></i>
+                <span>{{ item.text }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="dash-empty">Generate a timetable to inspect quality diagnostics.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+
+  {# ========================================================================
+     TAB 3: OPERATIONS & QUICK CONTROL (Actions, Setup, Pending Queue, Counts)
+     ======================================================================== #}
+  <div class="studio-tab-panel" data-studio-panel="operations">
+    <div class="s-grid-12">
+      <section class="studio-card sg-cyan s-col-6">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="sc-head">
+          <h3 class="sc-title"><span class="sc-dot"></span> Quick Actions</h3>
+        </div>
+        <div class="quick-actions-grid">
+          <a class="quick-action-btn interactive-card glow-cyan" href="{{ url_for('admin.generate') }}">
+            <span class="qa-icon-badge"><i data-lucide="play"></i></span><span>Generate timetable</span>
+          </a>
+          <a class="quick-action-btn interactive-card glow-purple" href="{{ url_for('admin.timetable') }}">
+            <span class="qa-icon-badge"><i data-lucide="calendar"></i></span><span>View timetable</span>
+          </a>
+          <a class="quick-action-btn interactive-card glow-amber" href="{{ url_for('admin.teachers_new') }}">
+            <span class="qa-icon-badge"><i data-lucide="user-plus"></i></span><span>Add teacher</span>
+          </a>
+          <a class="quick-action-btn interactive-card glow-lime" href="{{ url_for('admin.classrooms_new') }}">
+            <span class="qa-icon-badge"><i data-lucide="door-open"></i></span><span>Add room</span>
+          </a>
+          <a class="quick-action-btn interactive-card glow-cyan" href="{{ url_for('admin.leaves_list') }}">
+            <span class="qa-icon-badge"><i data-lucide="calendar-off"></i></span><span>Leave requests ({{ pending_ops.leaves }})</span>
+          </a>
+          <a class="quick-action-btn interactive-card glow-purple" href="{{ url_for('admin.changes_list') }}">
+            <span class="qa-icon-badge"><i data-lucide="calendar-clock"></i></span><span>Class changes ({{ pending_ops.changes }})</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="studio-card sg-purple s-col-6">
+        <span class="hud-corner hud-tl"></span><span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span><span class="hud-corner hud-br"></span>
+        <div class="sc-head">
+          <h3 class="sc-title"><span class="sc-dot"></span> Setup Progress &amp; Account</h3>
+          <span class="sc-badge">{{ setup_pct }}%</span>
+        </div>
+        <div class="setup-progress-wrap">
+          <div class="laser-progress"><div class="laser-progress-fill" style="width: {{ setup_pct }}%"></div></div>
+        </div>
+        <ul class="checklist">
+          {% for label, done, page in checklist %}
+            <li class="{{ 'done' if done else 'todo' }}">
+              <i data-lucide="{{ 'circle-check' if done else 'circle' }}"></i>
+              <span>{{ label }}</span>
+              {% if not done and page %}<a class="btn btn-ghost btn-sm checklist-go" href="{{ url_for(page) }}">Open</a>{% endif %}
             </li>
           {% endfor %}
         </ul>
-      </div>
-    {% else %}
-      <div>
-        <h3 id="quality-title">Timetable quality</h3>
-        <p class="quality-empty">No completed run to score yet. <a href="{{ url_for('admin.generate') }}">Generate a timetable</a>.</p>
-      </div>
-    {% endif %}
-  </section>
-
-  <section class="card glass dash-card" aria-labelledby="schedule-title">
-    <div class="card-head">
-      <h3 id="schedule-title"><i data-lucide="calendar-days"></i> Today's schedule</h3>
-      <span class="muted" style="font-size:0.85rem">{{ today_name }}</span>
+        {% if courses_without_teacher %}
+          <p class="note warn-note"><i data-lucide="triangle-alert"></i>
+            {{ courses_without_teacher }} course{{ '' if courses_without_teacher == 1 else 's' }} without a teacher.
+            <a href="{{ url_for('admin.courses_list') }}">Review courses</a></p>
+        {% endif %}
+      </section>
     </div>
-    {% if not has_timetable %}
-      <p class="dash-empty">No timetable is published yet. <a href="{{ url_for('admin.generate') }}">Generate one</a> to see today's classes here.</p>
-    {% elif not today_cards %}
-      <p class="dash-empty">No classes are scheduled today.</p>
-    {% else %}
-      {% set accent_cycle = ["var(--accent-cyan)", "var(--accent-purple)", "var(--accent-amber)", "var(--accent-lime)"] %}
-      <div class="schedule-list">
-        {% for c in today_cards %}
-          <div class="schedule-row {{ 'is-next' if next_card and c.entry_id == next_card.entry_id }}">
-            <span class="schedule-time">{{ c.start }}</span>
-            <div class="schedule-main">
-              <strong>{{ c.course_name }}</strong>
-              <small>{{ c.teacher_name }} &middot; {{ c.room_number }} &middot; {{ c.section_label }}</small>
-            </div>
-            <span class="pill-tag" style="--tag-color: {{ accent_cycle[loop.index0 % 4] }}">{{ c.department_code }}</span>
-          </div>
-        {% endfor %}
-      </div>
-    {% endif %}
-    {% if has_timetable %}
-      <p style="margin-top:1rem"><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.timetable') }}">View full timetable <i data-lucide="arrow-right"></i></a></p>
-    {% endif %}
-  </section>
 
-  <div class="stack-col">
-    <section class="card glass dash-card" aria-labelledby="activity-title">
-      <h3 id="activity-title"><i data-lucide="activity"></i> Scheduling activity</h3>
-      {% if not has_timetable %}
-        <p class="dash-empty">No timetable published yet.</p>
-      {% else %}
-        <div class="activity-bars">
-          {% for d in classes_per_day %}
-            <div class="activity-bar-col {{ 'is-today' if d.day == today_name }}">
-              <span class="activity-bar-count">{{ d.classes }}</span>
-              <div class="activity-bar-track"><div class="activity-bar-fill" style="height: {{ d.percent }}%"></div></div>
-              <small>{{ d.day[:3] }}</small>
-            </div>
-          {% endfor %}
-        </div>
-      {% endif %}
-    </section>
-
-    <section class="card glass dash-card next-class-card float-card glow-lime" aria-labelledby="next-title" style="--float-delay: 1.2s">
-      <span class="nc-eyebrow"><span class="dot"></span> Next class</span>
-      {% if next_card %}
-        <h3 id="next-title">{{ next_card.course_name }}</h3>
-        <p class="nc-meta">Room {{ next_card.room_number }} &middot; {{ next_card.teacher_name }}</p>
-        <div class="next-class-countdown" id="next-class-countdown" data-next-dt="{{ next_dt }}">--:--:--</div>
-      {% else %}
-        <h3 id="next-title">Nothing scheduled</h3>
-        <p class="nc-meta dash-empty" style="padding:0">Generate and publish a timetable to see the next class here.</p>
-      {% endif %}
-    </section>
-  </div>
-</div>
-
-{# ---------- Row 2: Room utilization / Teacher workload ---------- #}
-<div class="dash-row-split">
-  <section class="card glass dash-card" aria-labelledby="room-util-title">
-    <h3 id="room-util-title"><i data-lucide="door-open"></i> Room utilization</h3>
-    {% if not room_type_util %}
-      <p class="dash-empty">No published timetable yet.</p>
-    {% else %}
-      {% set bar_colors = ["var(--accent-cyan)", "var(--accent-lime)", "var(--accent-amber)"] %}
-      <div class="hbar-list">
-        {% for r in room_type_util %}
-          <div class="hbar-row">
-            <div class="hbar-top"><span>{{ r.label }}</span><strong>{{ r.percent }}%</strong></div>
-            <div class="hbar-track"><div class="hbar-fill" style="width: {{ r.percent }}%; background: {{ bar_colors[loop.index0 % 3] }}"></div></div>
-          </div>
-        {% endfor %}
-      </div>
-    {% endif %}
-  </section>
-
-  <section class="card glass dash-card" aria-labelledby="workload-title">
-    <h3 id="workload-title"><i data-lucide="briefcase"></i> Teacher workload</h3>
-    {% if not teacher_workload %}
-      <p class="dash-empty">No published timetable yet.</p>
-    {% else %}
-      {% set bar_colors = ["var(--accent-purple)", "var(--accent-cyan)", "var(--accent-lime)", "var(--accent-amber)"] %}
-      <div class="hbar-list">
-        {% for t in teacher_workload %}
-          <div class="hbar-row">
-            <div class="hbar-top"><span>{{ t.name }}</span><strong>{{ t.classes }} classes</strong></div>
-            <div class="hbar-track"><div class="hbar-fill" style="width: {{ t.percent }}%; background: {{ bar_colors[loop.index0 % 4] }}"></div></div>
-          </div>
-        {% endfor %}
-      </div>
-      <p class="muted" style="font-size:0.78rem;margin-top:0.6rem">Relative to your busiest teacher this week.</p>
-    {% endif %}
-  </section>
-</div>
-
-{# ---------- Row 3: AI assistant / Quick actions ---------- #}
-<div class="dash-row-split">
-  <section class="card glass dash-card ai-mini-card float-card glow-cyan" aria-labelledby="ai-mini-title" style="--float-delay: 2.4s">
-    <div class="card-head">
-      <h3 id="ai-mini-title"><i data-lucide="sparkles"></i> Timetable AI</h3>
-      <span class="ai-mini-status"><span class="dot"></span> AI online</span>
-    </div>
-    <p class="muted" style="margin:0">Ask anything about your schedule - answered from your real data.</p>
-    <form class="ai-mini-form" id="ai-mini-form" data-ask-url="{{ url_for('admin.ai_assistant_ask') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="text" name="question" maxlength="300" placeholder="e.g. Why is Monday overloaded?">
-      <button class="btn btn-primary btn-sm" type="submit"><i data-lucide="send"></i></button>
-    </form>
-    <p class="ai-mini-answer" id="ai-mini-answer">Try: "Which teacher has the highest idle time?"</p>
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ai_assistant_home') }}">Open full assistant <i data-lucide="arrow-right"></i></a>
-  </section>
-
-  <section class="card glass dash-card" aria-labelledby="quick-title">
-    <h3 id="quick-title"><i data-lucide="zap"></i> Quick actions</h3>
-    <div class="quick-actions-grid">
-      <a class="quick-action-btn interactive-card glow-cyan" href="{{ url_for('admin.generate') }}"><i data-lucide="play"></i> Generate timetable</a>
-      <a class="quick-action-btn interactive-card glow-purple" href="{{ url_for('admin.timetable') }}"><i data-lucide="calendar"></i> View timetable</a>
-      <a class="quick-action-btn interactive-card glow-amber" href="{{ url_for('admin.teachers_new') }}"><i data-lucide="user-plus"></i> Add teacher</a>
-      <a class="quick-action-btn interactive-card glow-lime" href="{{ url_for('admin.classrooms_new') }}"><i data-lucide="door-open"></i> Add room</a>
-      <a class="quick-action-btn interactive-card glow-cyan" href="{{ url_for('admin.exports') }}"><i data-lucide="file-spreadsheet"></i> Export Excel</a>
-      {% if last_generation %}
-        <a class="quick-action-btn interactive-card glow-purple" href="{{ url_for('admin.generations_detail', gen_id=last_generation.id) }}"><i data-lucide="shield-check"></i> Run validation</a>
-      {% else %}
-        <a class="quick-action-btn interactive-card glow-cyan" href="{{ url_for('admin.generate') }}"><i data-lucide="shield-check"></i> Run validation</a>
-      {% endif %}
-    </div>
-  </section>
-</div>
-
-<div class="two-col">
-  <section class="card glass" aria-labelledby="setup-title">
-    <h3 id="setup-title">Setup progress</h3>
-    <ul class="checklist">
-      {% for label, done, page in checklist %}
-        <li class="{{ 'done' if done else 'todo' }}">
-          <i data-lucide="{{ 'circle-check' if done else 'circle' }}"></i>
-          <span>{{ label }}</span>
-          {% if not done and page %}<a class="btn btn-ghost btn-sm checklist-go" href="{{ url_for(page) }}">Open</a>
-          {% endif %}
-        </li>
+    <div class="stat-grid" style="margin-top:0">
+      {% set cards = [
+        ("building-2", "Departments", stats.departments, "admin.departments_list", "#9B2F00"),
+        ("book-open", "Courses", stats.courses, "admin.courses_list", "#006A63"),
+        ("graduation-cap", "Sections", stats.sections, "admin.sections_list", "#0051AF"),
+        ("clock", "Time slots", stats.timeslots, "admin.timeslots_list", "#B45309"),
+        ("user-round", "Student accounts", stats.students, "admin.users_list", "#15803D")
+      ] %}
+      {% for icon, label, value, endpoint, color in cards %}
+        <a class="stat glass stat-link interactive-card" href="{{ url_for(endpoint) }}" style="--kpi-color: {{ color }}">
+          <div class="stat-top"><span>{{ label }}</span><i data-lucide="{{ icon }}" style="color: {{ color }}"></i></div>
+          <b data-count="{{ value }}">{{ value }}</b>
+        </a>
       {% endfor %}
-    </ul>
-    {% if courses_without_teacher %}
-      <p class="note warn-note"><i data-lucide="triangle-alert"></i>
-        {{ courses_without_teacher }} course{{ '' if courses_without_teacher == 1 else 's' }} without a teacher.
-        <a href="{{ url_for('admin.courses_list') }}">Review courses</a></p>
-    {% endif %}
-  </section>
-
-  <section class="card glass" aria-labelledby="acct-title">
-    <h3 id="acct-title">Your account</h3>
-    <dl class="dl">
-      <dt>Name</dt><dd>{{ current_user.name }}</dd>
-      <dt>Email</dt><dd>{{ current_user.email }}</dd>
-      <dt>Role</dt><dd>Administrator</dd>
-    </dl>
-  </section>
-</div>
-
-{# ---------- Secondary figures: the rest of the raw counts, for reference ---------- #}
-<div class="stat-grid">
-  {% set cards = [
-    ("building-2", "Departments", stats.departments, "admin.departments_list"),
-    ("book-open", "Courses", stats.courses, "admin.courses_list"),
-    ("graduation-cap", "Sections", stats.sections, "admin.sections_list"),
-    ("clock", "Time slots", stats.timeslots, "admin.timeslots_list"),
-    ("user-round", "Student accounts", stats.students, "admin.users_list")
-  ] %}
-  {% for icon, label, value, endpoint in cards %}
-    <a class="stat glass stat-link interactive-card glow-cyan" href="{{ url_for(endpoint) }}">
-      <div class="stat-top"><span>{{ label }}</span><i data-lucide="{{ icon }}"></i></div>
-      <b data-count="{{ value }}">{{ value }}</b>
-    </a>
-  {% endfor %}
-  <div class="stat glass">
-    <div class="stat-top"><span>Soft penalty</span><i data-lucide="sparkles"></i></div>
-    {% if soft_score is not none %}
-      <b class="is-text">{{ '%g'|format(soft_score) }}</b><small>Published timetable, lower is better</small>
-    {% else %}<b class="is-text">-</b>{% endif %}
-  </div>
-  <div class="stat glass">
-    <div class="stat-top"><span>Last generated</span><i data-lucide="clock"></i></div>
-    {% if last_generation %}
-      <b class="is-text">{{ last_generation.generated_at.strftime('%d %b %Y') }}</b>
-      <small>{{ last_generation.generated_at.strftime('%H:%M') }} UTC, {{ last_generation.status }}</small>
-    {% else %}<b class="is-text">Never</b>{% endif %}
+    </div>
   </div>
 </div>
 
+{# ========================================================================
+   COMMAND PALETTE MODAL (Ctrl + K) — Jumps to real routes in this project
+   ======================================================================== #}
+<div class="studio-modal-backdrop" id="studio-cmd-modal" hidden role="dialog" aria-modal="true" aria-label="Quick command palette">
+  <div class="studio-modal is-cmd">
+    <div class="studio-modal-head">
+      <i data-lucide="search" style="width:17px;height:17px;color:var(--primary)"></i>
+      <input type="text" class="studio-cmd-input" id="studio-cmd-input" placeholder="Search pages, tools, actions...">
+      <button type="button" class="icon-btn" style="width:30px;height:30px" data-cmd-close aria-label="Close">&times;</button>
+    </div>
+    <div class="studio-cmd-list">
+      {% set cmd_routes = [
+        ("Generate New Timetable", "Solver • Run CP-SAT + Simulated Annealing", "admin.generate"),
+        ("Open Weekly Timetable", "Schedule • View & Drag-and-Drop Editor", "admin.timetable"),
+        ("Full Analytics & Heatmaps", "Charts • Room, Teacher & Solver Reports", "admin.analytics"),
+        ("3D Campus Map", "Spatial • Interactive 3D Buildings & Rooms", "campus.index"),
+        ("AI Schedule Assistant", "Assistant • Query live timetable data", "admin.ai_assistant_home"),
+        ("What-If Simulator", "Simulation • Test constraints safely", "admin.whatif_home"),
+        ("Faculty Directory", "University • Teachers, workload & avatars", "admin.faculty_list"),
+        ("Leave Requests", "Approvals • Pending teacher leaves", "admin.leaves_list"),
+        ("Class Change Requests", "Approvals • Cancellations & postponements", "admin.changes_list"),
+        ("Export Timetable to Excel", "Downloads • College, Dept & Room sheets", "admin.exports"),
+        ("Constraint Settings", "Solver • Edit soft constraint weights", "admin.constraints"),
+        ("Import CSV / Excel Data", "Data • Bulk upload university records", "admin.import_home")
+      ] %}
+      {% for title, desc, ep in cmd_routes %}
+        <a class="studio-cmd-item" data-cmd-item href="{{ url_for(ep) }}">
+          <div><b>{{ title }}</b><small>{{ desc }}</small></div>
+          <span class="studio-cmd-jump">Open &crarr;</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{# ========================================================================
+   FULLSCREEN 3D TOPOLOGY CORE MODAL (Real University Departments & Solver HUD)
+   ======================================================================== #}
+<div class="studio-modal-backdrop" id="studio-holo-modal" hidden role="dialog" aria-modal="true" aria-label="3D University Topology Core">
+  <div class="studio-modal">
+    <div class="studio-modal-head">
+      <div style="display:flex;align-items:center;gap:0.6rem">
+        <span class="sc-icon-box sg-cyan"><i data-lucide="orbit"></i></span>
+        <div>
+          <h3 class="sc-title" style="margin:0">3D UNIVERSITY TOPOLOGY CORE</h3>
+          <span class="sc-sub">Real Departments orbiting the CP-SAT + SA Scheduling Engine</span>
+        </div>
+      </div>
+      <button type="button" class="icon-btn" style="width:32px;height:32px" data-holo-close aria-label="Close">&times;</button>
+    </div>
+    <div class="holo-modal-stage">
+      <canvas id="holo-3d-canvas"></canvas>
+      <div class="graph-hud-badge hud-top-left">
+        <div style="font-weight:800;color:#9B2F00">{{ stats.departments }} Departments &middot; {{ stats.rooms }} Rooms</div>
+        <div>Classes Scheduled: <b>{{ stats.entries }}</b></div>
+        <div>Quality Score: <b style="color:#15803D">{{ quality.score ~ '/100' if quality else '-' }}</b></div>
+      </div>
+      <div class="graph-hud-badge hud-top-right" style="text-align:right">
+        <div style="font-weight:800;color:#006A63">Hybrid Solver Core</div>
+        <div>Conflicts: <b style="color:#15803D">{{ conflicts if conflicts is not none else '-' }}</b></div>
+        <div>Soft Penalty: <b>{{ '%g'|format(soft_score) if soft_score is not none else '-' }}</b></div>
+      </div>
+    </div>
+    <div class="sc-footer" style="margin:0;padding:0.8rem 1.15rem;background:rgba(255,255,255,0.92)">
+      <span>Rendering: Real-Time 3D Canvas Projection &middot; 100% Live SQLite Data</span>
+      <button type="button" class="btn btn-primary btn-sm" data-holo-close>Return to Command Center</button>
+    </div>
+  </div>
+</div>
+
+{# Real database payload consumed by studio_graphs.js #}
+<script type="application/json" id="studio-dashboard-data">{{ studio_data|tojson }}</script>
 <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/studio_graphs.js') }}" defer></script>
 {% endblock %}

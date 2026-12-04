@@ -3,8 +3,8 @@
 {% block page_title %}AI Assistant{% endblock %}
 
 {% block content %}
-<p class="muted page-help">Ask questions about your current timetable. Every answer is built from your real
-  database - conflicts, idle time, room utilisation and generation history - never invented.</p>
+<p class="muted page-help">Ask Timmy anything — timetable conflicts, teacher idle time, room utilisation,
+  ML insights, scheduling tips, or any general academic question. University stats always come from your live database.</p>
 
 <section class="card glass ai-panel" aria-labelledby="ai-title">
   <h3 id="ai-title" class="sr-only">AI Timetable Assistant</h3>
@@ -15,8 +15,8 @@
 
   <div class="ai-thread" id="ai-thread" aria-live="polite">
     <div class="ai-msg assistant">
-      <p style="margin:0">Hi, I'm the Timetable AI Assistant. Ask me about conflicts, teacher idle time, room
-        utilisation, or why a run failed - I'll answer from your actual data.</p>
+      <p style="margin:0">Hi, I'm Timmy, your Timetable AI Assistant. Ask me any question — about your live
+        university timetable, rooms, teachers, ML predictions, or any general topic!</p>
     </div>
   </div>
 
@@ -25,8 +25,8 @@
     <div class="field-row" style="align-items:flex-end">
       <div class="field" style="flex:1">
         <label for="ai-question" class="sr-only">Your question</label>
-        <input id="ai-question" name="question" type="text" maxlength="300"
-               placeholder="e.g. Which teacher has the highest idle time?">
+        <input id="ai-question" name="question" type="text" maxlength="1000"
+               placeholder="Ask anything — e.g. Which teacher has the highest idle time? or Explain Simulated Annealing">
       </div>
       <button class="btn btn-primary" type="submit"><i data-lucide="send"></i> Ask</button>
     </div>

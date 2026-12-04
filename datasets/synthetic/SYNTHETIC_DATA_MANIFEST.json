@@ -1,0 +1,29 @@
+{
+  "title": "University Timetabler Synthetic ML Data Pack",
+  "provenance": "synthetic",
+  "synthetic_only": true,
+  "seed": 20261205,
+  "not_for": [
+    "real-world accuracy claims",
+    "production scheduling",
+    "student or teacher decisions"
+  ],
+  "files": {
+    "enrollment_history_synthetic.csv": {
+      "rows": 540,
+      "target": "actual_enrolled",
+      "provenance": "synthetic"
+    },
+    "teacher_slot_feedback_synthetic.csv": {
+      "rows": 7200,
+      "target": "preference_label",
+      "provenance": "synthetic"
+    },
+    "attendance_sessions_synthetic.csv": {
+      "rows": 1080,
+      "target": "present_count",
+      "provenance": "synthetic",
+      "verification_status": "synthetic"
+    }
+  }
+}

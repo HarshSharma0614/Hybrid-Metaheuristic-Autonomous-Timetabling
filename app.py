@@ -96,6 +96,9 @@ def register_hooks(app):
         if current_user.is_authenticated:
             from notifications import unread_count
             data["unread_notifications"] = unread_count(current_user.id)
+            data["default_password"] = bool(getattr(current_user, "must_change_password", False))
+        else:
+            data["default_password"] = False
         return data
 
     @app.after_request
@@ -103,6 +106,9 @@ def register_hooks(app):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        if request.is_secure or app.config.get("SESSION_COOKIE_SECURE"):
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         # Stop the browser showing a cached dashboard after logout (Back button).
         if request.endpoint != "static" and current_user.is_authenticated:
             response.headers["Cache-Control"] = "no-store"
@@ -149,11 +155,17 @@ def register_error_handlers(app):
 
     @app.errorhandler(413)
     def too_large(_error):
-        return show_error(413, "File too large", "Uploads can be at most 5 MB.")
+        if request.path.startswith("/admin/import"):
+            limit_mb = 5
+        else:
+            limit_mb = max(1, round(app.config.get("MAX_CONTENT_LENGTH", 25 * 1024 * 1024) / (1024 * 1024)))
+        return show_error(413, "File too large", f"Uploads on this page can be at most {limit_mb} MB.")
 
     @app.errorhandler(500)
-    def server_error(_error):
+    def server_error(error):
         db.session.rollback()   # never leave a broken database session behind
+        orig = getattr(error, "original_exception", error)
+        app.logger.exception("Unhandled 500 on %s %s: %s", request.method, request.path, orig)
         return show_error(500, "Something went wrong on our side",
                           "The error was not your fault. Try again, and check the terminal for details.")
 

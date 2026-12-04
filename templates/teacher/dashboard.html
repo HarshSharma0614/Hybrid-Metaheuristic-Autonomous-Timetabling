@@ -3,15 +3,21 @@
 {% block title %}Teacher dashboard - {{ app_name }}{% endblock %}
 {% block page_title %}Welcome, {{ teacher.name }}{% endblock %}
 {% block content %}
-<section class="card glass t-hero">
+<section class="card glass dash-hero t-hero">
+  <span class="hero-orb hero-orb-1" aria-hidden="true"></span>
+  <span class="hero-orb hero-orb-2" aria-hidden="true"></span>
   {{ avatar(teacher, 96) }}
-  <div class="t-hero-text">
+  <div class="t-hero-text" style="position:relative;z-index:1">
+    <div class="hero-badge-row">
+      <span class="hero-live-pill"><span class="live-dot"></span> Faculty Workspace</span>
+      <span class="hero-clock-pill"><i data-lucide="clock"></i> <span data-live-clock>{{ today.strftime('%A, %d %B %Y') }}</span></span>
+    </div>
     <h2>{{ teacher.name }}</h2>
     <p class="muted">{{ teacher.designation or 'Faculty' }} &middot; {{ teacher.department.name }} &middot; {{ teacher.employee_id or 'No employee ID' }}</p>
     <p>{{ today.strftime('%A, %d %B %Y') }}
       {% if leave_now %}<span class="pill pill-warn">On approved leave today</span>{% endif %}</p>
   </div>
-  <div class="t-hero-load">
+  <div class="t-hero-load" style="position:relative;z-index:1">
     <span><b>{{ stats.hours }}</b> of {{ stats.max_hours }} weekly hours</span>
     {{ load_bar(stats.hours, stats.max_hours) }}
     <small class="muted">{{ stats.classes }} classes &middot; {{ stats.subjects }} subjects &middot; {{ stats.sections }} sections</small>
@@ -19,40 +25,43 @@
 </section>
 
 <div class="u-stats">
-  <a class="u-stat" href="{{ url_for('teacher.timetable', view='day') }}"><i data-lucide="sun"></i><b>{{ today_sessions|selectattr('active')|list|length }}</b><span>Classes today</span></a>
-  <a class="u-stat" href="{{ url_for('teacher.leave') }}"><i data-lucide="calendar-off"></i><b>{{ stats.pending_leaves }}</b><span>Pending leave</span></a>
-  <a class="u-stat" href="{{ url_for('teacher.changes') }}"><i data-lucide="calendar-clock"></i><b>{{ stats.pending_changes }}</b><span>Pending requests</span></a>
-  <a class="u-stat" href="{{ url_for('teacher.timetable', view='upcoming') }}"><i data-lucide="user-round-check"></i><b>{{ cover_duties|length }}</b><span>Cover duties</span></a>
+  <a class="u-stat" style="--kpi-color: var(--accent-cyan)" href="{{ url_for('teacher.timetable', view='day') }}"><i data-lucide="sun"></i><b data-count="{{ today_sessions|selectattr('active')|list|length }}">{{ today_sessions|selectattr('active')|list|length }}</b><span>Classes today</span></a>
+  <a class="u-stat" style="--kpi-color: var(--accent-amber)" href="{{ url_for('teacher.leave') }}"><i data-lucide="calendar-off"></i><b data-count="{{ stats.pending_leaves }}">{{ stats.pending_leaves }}</b><span>Pending leave</span></a>
+  <a class="u-stat" style="--kpi-color: var(--accent-purple)" href="{{ url_for('teacher.changes') }}"><i data-lucide="calendar-clock"></i><b data-count="{{ stats.pending_changes }}">{{ stats.pending_changes }}</b><span>Pending requests</span></a>
+  <a class="u-stat" style="--kpi-color: var(--accent-lime)" href="{{ url_for('teacher.timetable', view='upcoming') }}"><i data-lucide="user-round-check"></i><b data-count="{{ cover_duties|length }}">{{ cover_duties|length }}</b><span>Cover duties</span></a>
 </div>
 
 <div class="u-two">
   <section>
     <h3>Today</h3>
     {% if today_sessions %}<div class="sess-grid">{% for s in today_sessions %}{{ session_card(s, programs, teacher.id) }}{% endfor %}</div>
-    {% else %}<div class="card glass empty-state"><p class="muted">No classes today.</p></div>{% endif %}
+    {% else %}<div class="card glass dash-card empty-state"><p class="muted">No classes today.</p></div>{% endif %}
     {% if cover_duties %}
       <h3>You are covering</h3>
       <div class="sess-grid">{% for s in cover_duties %}{{ session_card(s, programs, teacher.id) }}{% endfor %}</div>
     {% endif %}
   </section>
   <aside>
-    <div class="card glass">
+    <div class="card glass dash-card next-class-card float-card glow-lime" style="--float-delay: 0.8s">
+      <span class="nc-eyebrow"><span class="dot"></span> Upcoming</span>
       <h3>Next class</h3>
       {% if next_session %}
         <p class="big">{{ next_session.course_name }}</p>
         <p class="muted">{{ next_session.date.strftime('%A %d %b') }}, {{ next_session.time_label }}<br>
           {{ next_session.section_label }} &middot; room {{ next_session.room_number }}, {{ next_session.building }}</p>
-        <a class="btn btn-ghost btn-sm" href="{{ url_for('campus.index') }}">Find on campus map</a>
-        <a class="btn btn-ghost btn-sm" href="{{ url_for('teacher.changes', **{'class': next_session.entry_id ~ '|' ~ next_session.date.isoformat()}) }}">Cancel / postpone</a>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.5rem">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('campus.index') }}">Find on campus map</a>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('teacher.changes', **{'class': next_session.entry_id ~ '|' ~ next_session.date.isoformat()}) }}">Cancel / postpone</a>
+        </div>
       {% else %}<p class="muted">No upcoming class in the next two weeks.</p>{% endif %}
     </div>
-    <div class="card glass">
-      <h3>Recent notifications</h3>
+    <div class="card glass dash-card">
+      <h3><i data-lucide="bell"></i> Recent notifications</h3>
       <ul class="plain-list">
         {% for n in recent %}<li class="{{ '' if n.is_read else 'unread' }}"><b>{{ n.title }}</b><br><span class="muted">{{ n.message }}</span></li>
         {% else %}<li class="muted">Nothing yet.</li>{% endfor %}
       </ul>
-      <a href="{{ url_for('notify.history') }}">All notifications</a>
+      <p style="margin-top:0.8rem"><a class="btn btn-ghost btn-sm" href="{{ url_for('notify.history') }}">All notifications <i data-lucide="arrow-right"></i></a></p>
     </div>
   </aside>
 </div>

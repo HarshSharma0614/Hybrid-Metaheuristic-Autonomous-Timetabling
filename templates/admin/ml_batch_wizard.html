@@ -1,0 +1,353 @@
+{% extends "app_base.html" %}
+{% block title %}Inspect & Map {{ batch.title }} - {{ app_name }}{% endblock %}
+{% block page_title %}Dataset Wizard: {{ batch.title }}{% endblock %}
+
+{% block content %}
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem">
+  <div>
+    <span class="pill pill-muted">{{ batch.batch_uid }}</span>
+    <span class="pill {{ 'pill-ok' if batch.status == 'VALIDATED' else 'pill-warn' }}">{{ batch.status }}</span>
+    {% if mapping_confirmed %}<span class="pill pill-ok">Mapping confirmed for {{ active_task }}</span>{% endif %}
+  </div>
+  <div style="display:flex; gap:.5rem; flex-wrap:wrap">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_datasets') }}">&larr; All Batches</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_center') }}">ML Intelligence Center</a>
+  </div>
+</div>
+
+{# Task Switcher #}
+<section class="card glass" style="margin-bottom:1rem; padding:.75rem 1rem">
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:.5rem">
+    <strong style="margin-right:.35rem">Target ML Model:</strong>
+    {% for mkey in model_keys %}
+      <a class="btn btn-sm {{ 'btn-primary' if mkey == active_task else 'btn-ghost' }}"
+         href="{{ url_for('admin.ml_batch_wizard', batch_uid=batch.batch_uid, task=mkey) }}">
+        Module {{ model_meta[mkey].module }}: {{ mkey }}
+      </a>
+    {% endfor %}
+  </div>
+  {% if task_recs %}
+    <div class="muted" style="font-size:.82rem; margin-top:.45rem">
+      Auto-detected best match from uploaded headers:
+      <span class="pill pill-muted">{{ task_recs.recommended_task }}</span>
+      {% for tk, sc in task_recs.scores.items() %}
+        <span style="margin-left:.35rem">{{ tk }}: {{ (sc * 100)|round(0)|int }}%</span>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+{# Step 2: File Inspection & Sheet Selector #}
+<section class="card glass" aria-labelledby="inspect-title" style="margin-bottom:1rem">
+  <h3 id="inspect-title"><i data-lucide="file-search"></i> Step 2: File Profiling &amp; Sheet Inspection</h3>
+  {% for f in files %}
+    {% set prof = f.get_profile() %}
+    <div style="border:1px solid rgba(34,34,38,.1); border-radius:12px; padding:.8rem; margin-bottom:.75rem">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem">
+        <div>
+          <strong>{{ f.original_filename }}</strong>
+          <span class="pill pill-muted">{{ f.file_format|upper }}</span>
+          <span class="pill {{ 'pill-ok' if f.status == 'INSPECTED' else 'pill-danger' }}">{{ f.status }}</span>
+        </div>
+        <div class="muted" style="font-size:.84rem">
+          {{ '{:,}'.format(f.row_count) }} rows · {{ f.col_count }} cols
+          {% if prof.encoding %} · {{ prof.encoding }}{% endif %}
+          {% if prof.duplicate_rows %} · {{ prof.duplicate_rows }} duplicate rows{% endif %}
+        </div>
+      </div>
+
+      {% if f.error_message %}
+        <div class="banner" role="alert" style="margin-top:.5rem">
+          <i data-lucide="triangle-alert"></i>
+          <p style="margin:0">{{ f.error_message }}</p>
+        </div>
+      {% else %}
+        {# Excel sheet switcher #}
+        {% if prof.sheets and prof.sheets|length > 1 %}
+          <form method="post" action="{{ url_for('admin.ml_batch_sheet', batch_uid=batch.batch_uid) }}"
+                style="display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.55rem">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="file_id" value="{{ f.id }}">
+            <input type="hidden" name="task" value="{{ active_task }}">
+            <label style="font-size:.84rem; font-weight:600">Excel sheet:</label>
+            <select name="sheet_name" style="width:auto">
+              {% for sh in prof.sheets %}
+                <option value="{{ sh.name }}" {{ 'selected' if sh.name == f.selected_sheet }}>
+                  {{ sh.name }}{% if sh.max_row is not none %} (~{{ sh.max_row }} rows){% endif %}
+                </option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-ghost btn-sm" type="submit">Load sheet</button>
+          </form>
+        {% endif %}
+
+        {% if prof.pii_warnings %}
+          <div class="banner" role="alert" style="margin-top:.55rem">
+            <i data-lucide="shield-alert"></i>
+            <p style="margin:0">
+              <strong>Potential PII detected:</strong>
+              {% for pitem in prof.pii_warnings %}
+                <code>{{ pitem.column }}</code> ({{ pitem.reason }}){% if not loop.last %}, {% endif %}
+              {% endfor %}.
+              Preview values are automatically redacted and these columns are pre-selected for exclusion below.
+            </p>
+          </div>
+        {% endif %}
+
+        {% if prof.preview_rows %}
+          <details style="margin-top:.55rem">
+            <summary style="cursor:pointer; font-size:.86rem; font-weight:600">View redacted sample rows ({{ prof.preview_rows|length }} previewed)</summary>
+            <div class="table-wrap" style="margin-top:.4rem; max-height:220px; overflow:auto">
+              <table class="table">
+                <thead>
+                  <tr>{% for c in prof.columns %}<th>{{ c.name }} <span class="muted" style="font-weight:400">({{ c.inferred_type }})</span></th>{% endfor %}</tr>
+                </thead>
+                <tbody>
+                  {% for r in prof.preview_rows %}
+                    <tr>{% for c in prof.columns %}<td>{{ r.get(c.name, '') }}</td>{% endfor %}</tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endfor %}
+</section>
+
+{# Step 3: Multi-File Join Preview & Confirmation (only when >= 2 valid files) #}
+{% set valid_files = files|selectattr('status', 'equalto', 'INSPECTED')|list %}
+{% if valid_files|length >= 2 %}
+<section class="card glass" aria-labelledby="join-title" style="margin-bottom:1rem">
+  <h3 id="join-title"><i data-lucide="git-merge"></i> Step 3: Separate-File Readiness &amp; Explicit Multi-File Merge</h3>
+  <p class="muted">In <strong>Separate Mode</strong> (default), every file is processed independently and NEVER auto-concatenated. Merging requires explicit confirmation and identical canonical schemas (for vertical merge) or verified join keys.</p>
+
+  {% if per_file_reports %}
+    <div class="table-wrap" style="margin-bottom:.75rem">
+      <table class="table">
+        <thead><tr><th>File</th><th>Independent Status</th><th>Input Rows</th><th>Valid Rows</th><th>Missing Required</th></tr></thead>
+        <tbody>
+          {% for fr in per_file_reports %}
+            <tr>
+              <td><b>{{ fr.dataset_name }}</b></td>
+              <td><span class="pill {{ 'pill-ok' if fr.status == 'VALIDATED' else 'pill-warn' }}">{{ fr.status }}</span></td>
+              <td>{{ fr.input_rows }}</td>
+              <td>{{ fr.valid_rows }}</td>
+              <td class="muted">{{ fr.missing_required|join(', ') if fr.missing_required else 'None' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  {% if join_proposals %}
+    <div class="table-wrap" style="margin-bottom:.75rem">
+      <table class="table">
+        <thead><tr><th>Left File</th><th>Right File</th><th>Key</th><th>Cardinality</th><th>Overlap</th><th>Est. Rows</th></tr></thead>
+        <tbody>
+          {% for p in join_proposals[:6] %}
+            <tr>
+              <td>{{ p.left_file }}</td>
+              <td>{{ p.right_file }}</td>
+              <td><code>{{ p.left_key }} = {{ p.right_key }}</code></td>
+              <td><span class="pill {{ 'pill-danger' if p.cardinality == 'M:N' else 'pill-ok' }}">{{ p.cardinality }}</span></td>
+              <td>{{ p.overlap_keys }} keys ({{ p.overlap_pct_left }}% / {{ p.overlap_pct_right }}%)</td>
+              <td>{{ p.estimated_inner_rows }} ({{ p.expansion_ratio }}x)</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('admin.ml_batch_join', batch_uid=batch.batch_uid) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="task" value="{{ active_task }}">
+    <div class="field-row">
+      <div class="field">
+        <label for="join_mode">Combination mode</label>
+        <select id="join_mode" name="mode">
+          <option value="separate" {{ 'selected' if active_join.get('mode', 'separate') == 'separate' }}>Keep files completely separate (default — never auto-combined)</option>
+          <option value="single" {{ 'selected' if active_join.get('mode') == 'single' }}>Use one primary file only</option>
+          <option value="merge_append" {{ 'selected' if active_join.get('mode') == 'merge_append' }}>Vertical merge (ONLY if identical canonical schemas)</option>
+          <option value="merge" {{ 'selected' if active_join.get('mode') == 'merge' }}>Key-based join of two files</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="primary_file">Primary file (if "single" mode)</label>
+        <select id="primary_file" name="primary_file">
+          {% for f in valid_files %}
+            <option value="{{ f.original_filename }}" {{ 'selected' if active_join.get('primary_file') == f.original_filename }}>{{ f.original_filename }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field-row" style="margin-top:.5rem">
+      <div class="field">
+        <label for="left_file">Left file (for merge)</label>
+        <select id="left_file" name="left_file">
+          {% for f in valid_files %}
+            <option value="{{ f.original_filename }}" {{ 'selected' if active_join.get('left_file') == f.original_filename }}>{{ f.original_filename }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="right_file">Right file (for merge)</label>
+        <select id="right_file" name="right_file">
+          {% for f in valid_files %}
+            <option value="{{ f.original_filename }}" {{ 'selected' if active_join.get('right_file') == f.original_filename }}>{{ f.original_filename }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field-row" style="margin-top:.5rem">
+      <div class="field">
+        <label for="left_key">Left join column</label>
+        <input id="left_key" name="left_key" type="text" value="{{ active_join.get('left_key', join_proposals[0].left_key if join_proposals else '') }}">
+      </div>
+      <div class="field">
+        <label for="right_key">Right join column</label>
+        <input id="right_key" name="right_key" type="text" value="{{ active_join.get('right_key', join_proposals[0].right_key if join_proposals else '') }}">
+      </div>
+      <div class="field">
+        <label for="how">Join type</label>
+        <select id="how" name="how">
+          {% for jt in ('left', 'inner', 'outer') %}
+            <option value="{{ jt }}" {{ 'selected' if active_join.get('how', 'left') == jt }}>{{ jt|upper }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <label class="check" style="margin-top:.45rem">
+      <input type="checkbox" name="confirm_merge" value="1" {{ 'checked' if active_join.get('confirmed') }}>
+      <span><strong>Explicit confirmation:</strong> I have inspected the schemas and confirm merging these files</span>
+    </label>
+    <label class="check" style="margin-top:.35rem">
+      <input type="checkbox" name="allow_many_to_many" value="1" {{ 'checked' if active_join.get('allow_many_to_many') }}>
+      <span>Explicitly allow many-to-many (M:N) join if cardinality check warns</span>
+    </label>
+    <div class="form-actions" style="margin-top:.6rem">
+      <button class="btn btn-ghost btn-sm" type="submit">Apply Join Configuration</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+{# Step 4: Column Mapping & Validation #}
+<section class="card glass" aria-labelledby="map-title" style="margin-bottom:1rem">
+  <h3 id="map-title"><i data-lucide="columns-3"></i> Step 4: Column Mapping for Module {{ model_meta[active_task].module }} ({{ active_task }})</h3>
+  {% if join_error %}
+    <div class="banner" role="alert"><i data-lucide="triangle-alert"></i><p style="margin:0">{{ join_error }}</p></div>
+  {% endif %}
+
+  {% if working_cols %}
+    <form method="post" action="{{ url_for('admin.ml_batch_mapping', batch_uid=batch.batch_uid) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="task" value="{{ active_task }}">
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Canonical Field</th>
+              <th>Requirement</th>
+              <th>Mapped Source Column</th>
+              <th>Suggestion Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for spec in task_schema %}
+              {% set chosen = effective_map.get(spec.name, '') %}
+              <tr>
+                <td>
+                  <code>{{ spec.name }}</code>
+                  <div class="muted" style="font-size:.76rem">{{ spec.description }}</div>
+                </td>
+                <td>
+                  {% if spec.required %}
+                    <span class="pill pill-danger">Required</span>
+                  {% else %}
+                    <span class="pill pill-muted">Optional</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <select name="map_{{ spec.name }}">
+                    <option value="">{{ '— Not mapped —' if spec.required else '— Leave unmapped —' }}</option>
+                    {% for col in working_cols %}
+                      <option value="{{ col }}" {{ 'selected' if col == chosen }}>{{ col }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td class="muted" style="font-size:.82rem">
+                  {% if spec.name in suggestions.ambiguous_fields %}
+                    <span class="pill pill-warn">Confirm semantics</span>
+                  {% elif chosen %}
+                    <span class="pill pill-ok">Matched</span>
+                  {% elif spec.required %}
+                    Needs selection (e.g. {{ spec.aliases[:3]|join(', ') }})
+                  {% else %}
+                    Optional feature
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:.85rem">
+        <strong>Exclude sensitive / PII or unwanted columns from training:</strong>
+        <div style="display:flex; flex-wrap:wrap; gap:.6rem; margin-top:.4rem">
+          {% for col in working_cols %}
+            <label class="check" style="font-size:.84rem">
+              <input type="checkbox" name="exclude_col" value="{{ col }}" {{ 'checked' if col in excluded_cols }}>
+              <span>{{ col }}{% if col in pii_detected %} <span class="pill pill-danger">PII: {{ pii_detected[col] }}</span>{% endif %}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-actions" style="margin-top:1rem">
+        <button class="btn btn-primary" type="submit"><i data-lucide="check-circle-2"></i> Confirm Mapping &amp; Validate Dataset</button>
+      </div>
+    </form>
+  {% else %}
+    <p class="muted">No valid tabular columns were found in this batch.</p>
+  {% endif %}
+</section>
+
+{# Step 5: Validation Summary #}
+{% if validation_summary %}
+<section class="card glass" aria-labelledby="val-title">
+  <h3 id="val-title"><i data-lucide="shield-check"></i> Step 5: Validation &amp; Readiness Summary ({{ active_task }})</h3>
+  <div class="overview-grid">
+    <div class="mini-stat glass"><b>{{ '{:,}'.format(validation_summary.valid_rows) }}</b><span>Valid rows</span></div>
+    <div class="mini-stat glass"><b>{{ '{:,}'.format(validation_summary.excluded_rows) }}</b><span>Excluded rows</span></div>
+    <div class="mini-stat glass"><b>{{ validation_summary.distinct_terms }}</b><span>Distinct terms</span></div>
+    <div class="mini-stat glass"><b>{{ validation_summary.distinct_courses or validation_summary.distinct_teachers }}</b><span>Distinct entities</span></div>
+  </div>
+  {% if validation_summary.missing_required %}
+    <div class="banner" role="alert"><i data-lucide="triangle-alert"></i>
+      <p style="margin:0"><strong>Missing required columns:</strong> {{ validation_summary.missing_required|join(', ') }}</p>
+    </div>
+  {% endif %}
+  {% if validation_summary.errors %}
+    <ul class="core-list">{% for err in validation_summary.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if validation_summary.warnings %}
+    <div class="muted" style="font-size:.86rem">
+      <strong>Cleaning notes:</strong>
+      <ul style="margin:.25rem 0 0 1.2rem">
+        {% for w in validation_summary.warnings %}<li>{{ w }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  <p class="muted" style="margin-top:.75rem; font-size:.86rem">
+    When ready, check overall readiness on the <a href="{{ url_for('admin.ml_center') }}">ML Intelligence Center</a> and run local CLI training:
+    <code>python -m ml.cli train --model {{ active_task }}</code>
+  </p>
+</section>
+{% endif %}
+{% endblock %}

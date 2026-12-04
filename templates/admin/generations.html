@@ -20,7 +20,13 @@
           <tr>
             <td>#{{ run.id }}</td>
             <td>{{ run.generated_at.strftime('%d %b %Y %H:%M') }}</td>
-            <td><span class="pill pill-{{ {'completed': 'ok', 'infeasible': 'warn', 'failed': 'danger', 'running': 'muted'}.get(run.status, 'muted') }}">{{ run.status|capitalize }}</span></td>
+            <td>
+              <span class="pill pill-{{ {'completed': 'ok', 'infeasible': 'warn', 'failed': 'danger', 'running': 'muted'}.get(run.status, 'muted') }}">{{ run.status|capitalize }}</span>
+              {% if run.status == 'completed' %}
+                <span class="pill pill-{{ {'published': 'ok', 'approved': 'ok', 'review': 'warn', 'draft': 'muted', 'archived': 'muted'}.get(run.lifecycle_state, 'muted') }}">{{ run.lifecycle_state|capitalize }}</span>
+                {% if run.is_stale %}<span class="pill pill-warn" title="{{ run.stale_reason or 'Source data changed' }}">Stale</span>{% endif %}
+              {% endif %}
+            </td>
             <td>{{ counts.get(run.id, '-') }}</td>
             <td>{{ run.hard_constraint_violations if run.status in ('completed', 'failed') else '-' }}</td>
             <td>{{ '%g'|format(run.soft_constraint_score) if run.soft_constraint_score is not none else '-' }}</td>

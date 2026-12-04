@@ -38,8 +38,8 @@ from dataclasses import dataclass, field
 
 from solver.constraints import eligible_rooms, eligible_slots
 from solver.objective import (balance_penalty, evaluate, gap_penalty, room_change_penalty,
-                              slot_facts, spread_penalty)
-from solver.problem import Assignment
+                              slot_facts, spread_penalty, teacher_slot_penalty)
+from solver.problem import Assignment, effective_students
 
 
 @dataclass
@@ -66,13 +66,17 @@ class _Schedule:
         # What each class is allowed to use (rules 4, 5 and 7 are decided here).
         cache = {}
         self.allowed_slots, self.allowed_rooms = [], []
+        self.teacher_minutes = Counter()
         for i in range(n):
             course = problem.courses[self.course[i]]
-            if course.id not in cache:
-                cache[course.id] = ([s.id for s in eligible_slots(problem, course)],
-                                    [r.id for r in eligible_rooms(problem, course)])
-            self.allowed_slots.append(cache[course.id][0])
-            self.allowed_rooms.append(cache[course.id][1])
+            needed = effective_students(problem, self.course[i], self.section[i])
+            key = (course.id, needed)
+            if key not in cache:
+                cache[key] = ([s.id for s in eligible_slots(problem, course)],
+                              [r.id for r in eligible_rooms(problem, course, needed)])
+            self.allowed_slots.append(cache[key][0])
+            self.allowed_rooms.append(cache[key][1])
+            self.teacher_minutes[self.teacher[i]] += problem.slots[self.slot[i]].duration_minutes
 
         self.teacher_at, self.room_at, self.section_at, self.course_at = {}, {}, {}, {}
         self.section_day = defaultdict(set)          # (section, day) -> class numbers
@@ -109,9 +113,11 @@ class _Schedule:
         """Make the moves [(class, room, slot)]. Returns what is needed to undo them."""
         undo = [(i, self.room[i], self.slot[i]) for i, _, _ in moves]
         for i, _, _ in moves:
+            self.teacher_minutes[self.teacher[i]] -= self.problem.slots[self.slot[i]].duration_minutes
             self._remove(i)
         for i, room, slot in moves:
             self.room[i], self.slot[i] = room, slot
+            self.teacher_minutes[self.teacher[i]] += self.problem.slots[slot].duration_minutes
             self._add(i)
         return undo
 
@@ -136,9 +142,8 @@ class _Schedule:
 
         if w["teacher_preference"] or w["early_late"]:
             for i in classes:
-                preferred = self.problem.teachers[self.teacher[i]].preferred
-                if preferred and self.slot[i] not in preferred:
-                    total += w["teacher_preference"]
+                if w["teacher_preference"]:
+                    total += w["teacher_preference"] * teacher_slot_penalty(self.problem, self.teacher[i], self.slot[i])
                 if self.slot[i] in facts.edge:
                     total += w["early_late"]
         if w["student_gaps"] or w["room_changes"]:
@@ -189,6 +194,22 @@ class _Schedule:
                 return False
         return True
 
+    def _workload_ok(self, moves):
+        """Ensure no teacher exceeds max_weekly_hours if slot durations differ."""
+        deltas = Counter()
+        for i, _, new_slot in moves:
+            old_dur = self.problem.slots[self.slot[i]].duration_minutes
+            new_dur = self.problem.slots[new_slot].duration_minutes
+            if old_dur != new_dur:
+                deltas[self.teacher[i]] += new_dur - old_dur
+        for tid, delta in deltas.items():
+            if delta > 0:
+                t = self.problem.teachers.get(tid)
+                if t and t.max_weekly_hours is not None:
+                    if self.teacher_minutes[tid] + delta > t.max_weekly_hours * 60:
+                        return False
+        return True
+
     def propose(self, rnd):
         """Pick a random change that keeps every hard rule. Returns [(class, room, slot)] or None."""
         n = len(self.slot)
@@ -202,7 +223,10 @@ class _Schedule:
             if slot == self.slot[i] or not self._slot_ok(i, slot, {i}):
                 return None
             room = self._room_for(i, slot, {i}, rnd)
-            return None if room is None else [(i, room, slot)]
+            if room is None:
+                return None
+            moves = [(i, room, slot)]
+            return moves if self._workload_ok(moves) else None
 
         if kind < 0.85:                                    # swap the slots of two classes
             j = rnd.randrange(n)
@@ -215,7 +239,8 @@ class _Schedule:
             room_i, room_j = self._room_for(i, sj, leaving, rnd), self._room_for(j, si, leaving, rnd)
             if room_i is None or room_j is None:
                 return None
-            return [(i, room_i, sj), (j, room_j, si)]
+            moves = [(i, room_i, sj), (j, room_j, si)]
+            return moves if self._workload_ok(moves) else None
 
         options = [r for r in self.allowed_rooms[i]                 # move one class to another room
                    if r != self.room[i] and (r, self.slot[i]) not in self.room_at]

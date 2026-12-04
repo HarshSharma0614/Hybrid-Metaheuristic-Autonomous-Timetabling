@@ -9,3 +9,19 @@ exports/*
 !exports/.gitkeep
 .pytest_cache/
 .env
+
+# Machine Learning private data, processed files, and local trained artifacts
+datasets/raw/
+datasets/processed/*
+!datasets/processed/.gitkeep
+datasets/uploads_manifest/*
+!datasets/uploads_manifest/.gitkeep
+dataset/raw/
+dataset/processed/*
+ml/artifacts/*
+!ml/artifacts/.gitkeep
+*.joblib
+*.pkl
+*.zip
+Updates Needed/
+

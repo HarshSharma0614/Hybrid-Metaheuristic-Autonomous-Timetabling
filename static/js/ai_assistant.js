@@ -6,7 +6,7 @@
   var input = document.getElementById("ai-question");
   if (!form || !thread || !input) return;
 
-  function addMessage(role, text, source) {
+  function addMessage(role, text, source, provider) {
     var div = document.createElement("div");
     div.className = "ai-msg " + role;
     var p = document.createElement("pre");
@@ -15,7 +15,9 @@
     if (role === "assistant" && source) {
       var tag = document.createElement("span");
       tag.className = "ai-source-tag";
-      tag.textContent = source === "ai" ? "Answered by AI, grounded in your data" : "Answered directly from your data";
+      tag.textContent = source === "ai"
+        ? (provider === "gemini" ? "Answered by Gemini AI · live university data connected" : "Answered by AI, grounded in your data")
+        : "Answered directly from your data";
       div.appendChild(tag);
     }
     thread.appendChild(div);
@@ -45,7 +47,7 @@
           document.dispatchEvent(new CustomEvent("timmy:concerned", { detail: { text: res.data.error || "I couldn't answer that." } }));
           return;
         }
-        addMessage("assistant", res.data.text, res.data.source);
+        addMessage("assistant", res.data.text, res.data.source, res.data.provider);
       })
       .catch(function () {
         thinking.remove();

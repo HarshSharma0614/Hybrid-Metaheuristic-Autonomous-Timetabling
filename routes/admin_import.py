@@ -19,6 +19,7 @@ from import_data import (ALLOWED_EXTENSIONS, KINDS, MAX_ROWS, ImportProblem, new
                          read_table, remove_old_uploads, run_import, stored_path, summarise,
                          template_csv, TOKEN_PATTERN)
 from routes.admin import admin_bp
+from solver.runner import mark_timetables_stale
 
 log = logging.getLogger(__name__)
 PREVIEW_ROWS = 300
@@ -63,6 +64,8 @@ def import_template(kind_key):
 
 @admin_bp.route("/import/<kind_key>/upload", methods=["POST"])
 def import_upload(kind_key):
+    if (request.content_length or 0) > 5 * 1024 * 1024:
+        abort(413)
     kind = _kind_or_404(kind_key)
     upload = request.files.get("file")
     if upload is None or not upload.filename:
@@ -134,9 +137,14 @@ def import_confirm(kind_key):
 
     os.remove(path)
     _forget(token)
+    if (counts["create"] or counts["update"]) and kind.key in (
+        "departments", "teachers", "classrooms", "timeslots", "sections", "courses"
+    ):
+        mark_timetables_stale(f"Imported {kind.label.lower()}")
     flash(f"Import finished: {counts['create']} added, {counts['update']} updated, "
           f"{counts['skip']} skipped.", "success")
-    return redirect(url_for(f"admin.{kind.key}_list"))
+    endpoint = "admin.users_list" if kind.key == "students" else f"admin.{kind.key}_list"
+    return redirect(url_for(endpoint))
 
 
 @admin_bp.route("/import/cancel", methods=["POST"])

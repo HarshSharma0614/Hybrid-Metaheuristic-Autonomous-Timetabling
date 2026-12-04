@@ -18,7 +18,15 @@ from itsdangerous import BadSignature, URLSafeSerializer
 
 from models import DAYS
 
-_BYDAY = {"Monday": "MO", "Tuesday": "TU", "Wednesday": "WE", "Thursday": "TH", "Friday": "FR"}
+_BYDAY = {
+    "Monday": "MO",
+    "Tuesday": "TU",
+    "Wednesday": "WE",
+    "Thursday": "TH",
+    "Friday": "FR",
+    "Saturday": "SA",
+    "Sunday": "SU",
+}
 _SALT = "student-calendar-feed"
 
 

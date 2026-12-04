@@ -1,0 +1,129 @@
+{% extends "app_base.html" %}
+{% block title %}ML Data Center - {{ app_name }}{% endblock %}
+{% block page_title %}ML Data Center — Upload &amp; Inspect Datasets{% endblock %}
+
+{% block content %}
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem">
+  <p class="muted" style="margin:0; max-width:740px">
+    Upload 1 to {{ max_files }} institutional files at once (<code>.csv</code>, <code>.tsv</code>, <code>.xlsx</code>, <code>.xls</code>, <code>.json</code>, <code>.parquet</code>, or <code>.zip</code>).
+    Uploading inspects schemas, flags PII, lets you map custom columns and confirm multi-file joins — <strong>it never starts model training automatically</strong>.
+  </p>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_center') }}">&larr; Back to ML Intelligence Center</a>
+</div>
+
+{# Upload Form #}
+<section class="card glass" aria-labelledby="upload-title" style="margin-bottom:1.25rem">
+  <h3 id="upload-title"><i data-lucide="upload-cloud"></i> Step 1: Upload Institutional Dataset Files</h3>
+  <form method="post" action="{{ url_for('admin.ml_datasets_upload') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field-row">
+      <div class="field">
+        <label for="title">Batch title (optional)</label>
+        <input id="title" name="title" type="text" maxlength="160" placeholder="e.g., Enrolment History 2022–2025 (CSV + Course Metadata)">
+      </div>
+      <div class="field">
+        <label for="intended_task">Intended ML model</label>
+        <select id="intended_task" name="intended_task">
+          {% for val, label in task_choices %}
+            <option value="{{ val }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field" style="margin-top:.5rem">
+      <label for="files">Select one or more tabular files (max {{ max_files }} files, {{ max_file_mb }} MB each)</label>
+      <input id="files" name="files" type="file" multiple required
+             accept=".csv,.tsv,.xlsx,.xls,.json,.parquet,.zip">
+      <div class="hint">
+        Raw files are stored privately under <code>instance/ml_uploads/</code> (never in <code>static/</code> or Git).
+        Mixed batches are fault-isolated: an invalid file will be flagged without blocking valid files.
+      </div>
+    </div>
+    <div class="field" style="margin-top:.5rem">
+      <label for="description">Notes (optional)</label>
+      <input id="description" name="description" type="text" maxlength="500" placeholder="Source office, academic terms covered, caveats...">
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i data-lucide="scan-search"></i> Upload &amp; Inspect Files</button>
+    </div>
+  </form>
+</section>
+
+{# Uploaded Batches #}
+<section class="card glass" aria-labelledby="batches-title" style="margin-bottom:1.25rem">
+  <h3 id="batches-title"><i data-lucide="folders"></i> Uploaded Dataset Batches</h3>
+  {% if batches %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Batch</th>
+            <th>Intended Task(s)</th>
+            <th>Files</th>
+            <th>Status</th>
+            <th>Uploaded</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in batches %}
+            <tr>
+              <td>
+                <strong>{{ b.title }}</strong>
+                <div class="muted" style="font-size:.8rem">{{ b.batch_uid }}</div>
+              </td>
+              <td><span class="pill pill-muted">{{ b.intended_tasks }}</span></td>
+              <td>{{ b.files|length }} file(s)</td>
+              <td>
+                <span class="pill {{ 'pill-ok' if b.status == 'VALIDATED' else ('pill-warn' if b.status in ('NEEDS_COLUMN_MAPPING', 'MISSING_REQUIRED_FIELDS') else 'pill-muted') }}">
+                  {{ b.status }}
+                </span>
+              </td>
+              <td class="muted">{{ b.created_at.strftime('%d %b %Y %H:%M') }} · {{ b.uploaded_by_name }}</td>
+              <td style="display:flex; gap:.4rem; flex-wrap:wrap">
+                <a class="btn btn-primary btn-sm" href="{{ url_for('admin.ml_batch_wizard', batch_uid=b.batch_uid) }}">Inspect &amp; Map</a>
+                <form method="post" action="{{ url_for('admin.ml_batch_delete', batch_uid=b.batch_uid) }}"
+                      data-confirm="Permanently delete batch '{{ b.title }}' and all its raw uploaded files?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No institutional datasets have been uploaded yet. Use the form above or download one of the blank CSV templates below.</p>
+  {% endif %}
+</section>
+
+{# Templates & Required Fields Guide #}
+<section class="card glass" aria-labelledby="templates-title">
+  <h3 id="templates-title"><i data-lucide="file-spreadsheet"></i> Blank CSV Templates &amp; Required Fields</h3>
+  <p class="muted">You do <strong>not</strong> need to rename your college's columns to match these templates — the Mapping Wizard maps custom column headers automatically. Templates are optional starting points.</p>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:.85rem">
+    {% for tkey in ('enrollment', 'teacher-preference', 'attendance') %}
+      {% set meta = model_meta[tkey] %}
+      {% set specs = task_schemas[tkey] %}
+      <div style="border:1px solid rgba(34,34,38,.1); border-radius:12px; padding:.8rem">
+        <span class="muted" style="font-size:.78rem">{{ meta.module }}</span>
+        <h4 style="margin:.15rem 0 .4rem">{{ meta.title }}</h4>
+        <div style="font-size:.82rem; margin-bottom:.5rem">
+          <strong>Required:</strong>
+          <code>{{ specs|selectattr('required')|map(attribute='name')|list|join(', ') }}</code>
+        </div>
+        <div style="font-size:.82rem; margin-bottom:.6rem" class="muted">
+          <strong>Optional:</strong>
+          {{ specs|rejectattr('required')|map(attribute='name')|list|join(', ') }}
+        </div>
+        {% if meta.template %}
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_download_template', filename=meta.template) }}">
+            <i data-lucide="download"></i> Download {{ meta.template }}
+          </a>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -411,4 +411,9 @@ def test_old_database_is_upgraded_without_data_loss():
     app2 = create_app(OldDbConfig)                                                # a second start is a no-op
     with app2.app_context():
         assert User.query.count() == 2
+        db.session.remove()
+        db.engine.dispose()
+    with app.app_context():
+        db.session.remove()
+        db.engine.dispose()
     os.remove(path)

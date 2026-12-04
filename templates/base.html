@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,19 +8,15 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}">
 
-  {# Runs before the page paints, so the chosen theme never flashes the wrong colour. #}
+  {# Runs before the page paints, so the chosen light theme never flashes dark. #}
   <script>
     (function () {
       var root = document.documentElement;
       var pref = null;
-      try { pref = localStorage.getItem("theme"); } catch (e) {}
-      var valid = ["midnight", "aurora", "ocean", "light", "dark", "system"];
-      if (!pref || valid.indexOf(pref) === -1) pref = "system";
-      var resolved = pref;
-      if (pref === "system") {
-        resolved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "midnight";
-      }
-      root.setAttribute("data-theme", resolved);
+      try { pref = localStorage.getItem("theme_v2"); } catch (e) {}
+      var valid = ["light", "pastel", "sunset", "mint", "midnight"];
+      if (!pref || valid.indexOf(pref) === -1) pref = "light";
+      root.setAttribute("data-theme", pref);
       root.setAttribute("data-theme-pref", pref);
       root.classList.add("js");
       var seen = false;
@@ -31,20 +27,33 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/enhance.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/university.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard_light.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/studio_dashboard.css') }}">
   {% block head_extra %}{% endblock %}
 </head>
 <body>
   <div class="bg-shapes" aria-hidden="true">
+    <div class="bg-mesh-gradient"></div>
     <div class="bg-grid"></div>
     <span class="shape s1"></span>
     <span class="shape s2"></span>
     <span class="shape s3"></span>
     <span class="shape s4"></span>
+    <span class="shape s5"></span>
+    <div class="bg-floaters">
+      <span class="floater f1"></span>
+      <span class="floater f2"></span>
+      <span class="floater f3"></span>
+      <span class="floater f4"></span>
+      <span class="floater f5"></span>
+      <span class="floater f6"></span>
+    </div>
     <div class="bg-glow"></div>
+    <div class="cursor-aura" id="cursor-aura"></div>
     <canvas id="bg-particles"></canvas>
   </div>
 
@@ -76,6 +85,7 @@
   <script src="{{ url_for('static', filename='js/forms.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/enhance.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/university.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/motion_fx.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

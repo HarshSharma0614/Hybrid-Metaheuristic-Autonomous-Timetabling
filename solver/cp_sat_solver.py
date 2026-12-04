@@ -39,7 +39,7 @@ from typing import List
 from ortools.sat.python import cp_model
 
 from solver.constraints import eligible_rooms, eligible_slots
-from solver.problem import Assignment, Requirement
+from solver.problem import Assignment, Requirement, effective_students
 
 
 @dataclass
@@ -63,12 +63,14 @@ def _build_model(problem, use_assumptions):
     model = cp_model.CpModel()
     placements = []
     by_teacher, by_course, by_section, by_room_pool = {}, {}, {}, {}
+    teacher_load_vars = {}
     literals, empty = {}, []
 
     for req in problem.requirements:
         course = problem.courses[req.course_id]
+        req_students = req.students if req.students > 0 else effective_students(problem, req.course_id, req.section_id)
         slots = eligible_slots(problem, course)
-        if not slots or not eligible_rooms(problem, course):
+        if not slots or not eligible_rooms(problem, course, req_students):
             empty.append(req)
             continue
         variables = []
@@ -79,7 +81,9 @@ def _build_model(problem, use_assumptions):
             by_teacher.setdefault((course.teacher_id, slot.id), []).append(var)
             by_course.setdefault((course.id, slot.id), []).append(var)
             by_section.setdefault((req.section_id, slot.id), []).append(var)
-            by_room_pool.setdefault((course.room_type, slot.id), []).append((course.students, var))
+            by_room_pool.setdefault((course.room_type, slot.id), []).append((req_students, var))
+            if course.teacher_id is not None:
+                teacher_load_vars.setdefault(course.teacher_id, []).append((slot.duration_minutes, var))
 
         constraint = model.add(sum(variables) == req.count)
         if use_assumptions:
@@ -91,6 +95,12 @@ def _build_model(problem, use_assumptions):
         for variables in group.values():
             if len(variables) > 1:
                 model.add(sum(variables) <= 1)
+
+    for teacher_id, load_items in teacher_load_vars.items():
+        teacher = problem.teachers.get(teacher_id)
+        if teacher is not None and teacher.max_weekly_hours is not None:
+            max_minutes = int(round(teacher.max_weekly_hours * 60))
+            model.add(sum(mins * var for mins, var in load_items) <= max_minutes)
 
     # Room supply: in each slot, for each seat threshold, classes needing that many seats
     # must not outnumber the rooms that have that many seats.
@@ -126,11 +136,12 @@ def assign_rooms(problem, chosen):
     for (room_type, slot_id), items in sorted(groups.items()):
         rooms = sorted((r for r in problem.rooms.values() if r.available and r.room_type == room_type),
                        key=lambda r: (-r.capacity, r.number))
-        items.sort(key=lambda rc: (-rc[1].students, rc[1].code, rc[0].section_id))
+        items.sort(key=lambda rc: (-(rc[0].students if rc[0].students > 0 else effective_students(problem, rc[0].course_id, rc[0].section_id)), rc[1].code, rc[0].section_id))
         if len(items) > len(rooms):
             return None
         for (req, course), room in zip(items, rooms):
-            if room.capacity < course.students:
+            needed = req.students if req.students > 0 else effective_students(problem, req.course_id, req.section_id)
+            if room.capacity < needed:
                 return None
             result.append(Assignment(req.course_id, req.section_id, course.teacher_id, room.id, slot_id))
     return result

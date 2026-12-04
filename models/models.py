@@ -81,6 +81,13 @@ class User(UserMixin, db.Model):
     # out immediately - the current one is kept signed in by routes/auth.py calling
     # login_user() again right after the change.
     session_version = db.Column(db.Integer, nullable=False, default=0)
+    must_change_password = db.Column(db.Boolean, nullable=False, default=False)
+    roll_number = db.Column(db.String(40), nullable=True, index=True)
+    account_active = db.Column(db.Boolean, nullable=False, default=True)
+
+    @property
+    def is_active(self):
+        return bool(self.account_active)
 
     # Passwords are never stored as plain text - only a salted hash.
     def set_password(self, password):
@@ -311,6 +318,17 @@ class Generation(db.Model):
     message = db.Column(db.Text, nullable=True)   # one-line summary shown in lists
     stage = db.Column(db.String(30), nullable=True)   # which step a running job is on
     report = db.Column(db.Text, nullable=True)        # JSON: checks, issues, validation, solver stats
+    lifecycle_state = db.Column(db.String(20), nullable=False, default="draft")
+    # draft | review | approved | published | archived
+    is_published = db.Column(db.Boolean, nullable=False, default=False)
+    published_at = db.Column(db.DateTime, nullable=True)
+    published_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at = db.Column(db.DateTime, nullable=True)
+    approved_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    effective_from = db.Column(db.Date, nullable=True)
+    is_stale = db.Column(db.Boolean, nullable=False, default=False)
+    stale_reason = db.Column(db.String(255), nullable=True)
+    source_hash = db.Column(db.String(64), nullable=True)
 
     def get_report(self):
         """The saved report as a dict (empty if none)."""
@@ -407,6 +425,8 @@ class AttendanceRecord(db.Model):
                                    nullable=False, index=True)
     class_date = db.Column(db.Date, nullable=False)
     checked_in_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+    verification_status = db.Column(db.String(20), nullable=False, default="unverified")
+    source = db.Column(db.String(30), nullable=False, default="student_self_checkin")
 
     student = db.relationship("User")
     entry = db.relationship("TimetableEntry")

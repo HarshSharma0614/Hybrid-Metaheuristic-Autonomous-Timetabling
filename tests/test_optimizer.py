@@ -14,7 +14,7 @@ from solver.cp_sat_solver import assign_rooms, solve
 from solver.objective import (DEFAULT_WEIGHTS, KEYS, SOFT_CONSTRAINTS, ensure_default_settings,
                               evaluate, load_weights)
 from solver.problem import (Assignment, CourseInfo, Problem, Requirement, RoomInfo, SectionInfo,
-                            SlotInfo, TeacherInfo, load_problem)
+                            SlotInfo, TeacherInfo, effective_students, load_problem)
 from solver.simulated_annealing import anneal
 from solver.validator import validate
 from tests.conftest import _make_app, login, run_generation_now
@@ -270,7 +270,7 @@ def reference_is_feasible(problem):
     for req in problem.requirements:
         course = problem.courses[req.course_id]
         variables = []
-        for room in eligible_rooms(problem, course):
+        for room in eligible_rooms(problem, course, effective_students(problem, req.course_id, req.section_id)):
             for slot in eligible_slots(problem, course):
                 var = model.new_bool_var("x")
                 variables.append(var)

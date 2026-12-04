@@ -80,7 +80,55 @@
     <div class="banner" role="alert"><i data-lucide="triangle-alert"></i>
       <p><strong>This timetable no longer satisfies your current data</strong> ({{ gen.hard_constraint_violations }} violations below).
         Something was edited after it was generated. Generate a new timetable. Students will not see this one.</p></div>
+  {% elif gen.is_stale %}
+    <div class="banner" role="alert"><i data-lucide="triangle-alert"></i>
+      <p><strong>Stale timetable warning:</strong> {{ gen.stale_reason or 'Master data changed after this timetable was generated.' }}
+        Revalidate against current data or generate a fresh run.</p></div>
   {% endif %}
+
+  <section class="card glass" style="margin-bottom:1rem; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.75rem;">
+    <div>
+      <strong>Release status:</strong>
+      <span class="pill pill-{{ {'published': 'ok', 'approved': 'ok', 'review': 'warn', 'draft': 'muted', 'archived': 'muted'}.get(gen.lifecycle_state, 'muted') }}">
+        {{ gen.lifecycle_state|capitalize }}
+      </span>
+      {% if gen.is_published %}<span class="muted">Live for students &amp; teachers</span>{% endif %}
+      {% if gen.effective_from %}<span class="muted"> · Effective from {{ gen.effective_from.strftime('%d %b %Y') }}</span>{% endif %}
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+      <form method="post" action="{{ url_for('admin.generations_validate', gen_id=gen.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost btn-sm" type="submit">Revalidate</button>
+      </form>
+      {% if gen.lifecycle_state == 'draft' %}
+        <form method="post" action="{{ url_for('admin.generations_lifecycle', gen_id=gen.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="submit_review">
+          <button class="btn btn-ghost btn-sm" type="submit">Submit for Review</button>
+        </form>
+      {% endif %}
+      {% if gen.lifecycle_state in ('draft', 'review') and not gen.hard_constraint_violations %}
+        <form method="post" action="{{ url_for('admin.generations_lifecycle', gen_id=gen.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="approve">
+          <button class="btn btn-ghost btn-sm" type="submit">Approve</button>
+        </form>
+      {% endif %}
+      {% if not gen.is_published and not gen.hard_constraint_violations %}
+        <form method="post" action="{{ url_for('admin.generations_lifecycle', gen_id=gen.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="{{ 'rollback' if gen.lifecycle_state == 'archived' else 'publish' }}">
+          <button class="btn btn-primary btn-sm" type="submit">{{ 'Rollback to this run' if gen.lifecycle_state == 'archived' else 'Publish' }}</button>
+        </form>
+      {% elif gen.is_published %}
+        <form method="post" action="{{ url_for('admin.generations_lifecycle', gen_id=gen.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="unpublish">
+          <button class="btn btn-ghost btn-sm" type="submit">Unpublish</button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
 
   <div class="overview-grid">
     <div class="mini-stat glass"><b>{{ entry_total }}</b><span>Classes shown</span></div>
@@ -88,6 +136,35 @@
     <div class="mini-stat glass"><b>{{ '%.2f'|format(gen.runtime_seconds or 0) }} s</b><span>Total time</span></div>
     <div class="mini-stat glass"><b>{{ '%g'|format(gen.soft_constraint_score) if gen.soft_constraint_score is not none else '-' }}</b><span>Soft penalty (lower is better)</span></div>
   </div>
+
+  {% if report.get('ml') %}
+  {% set ml_rep = report.get('ml') %}
+  <section class="card glass" aria-labelledby="ml-audit-title" style="margin-bottom:1rem">
+    <h3 id="ml-audit-title"><i data-lucide="cpu"></i> ML planning audit</h3>
+    <div class="field-row">
+      <div>
+        <strong>Enrolment forecasting:</strong>
+        {% if ml_rep.enrollment.ml_used %}
+          <span class="pill pill-ok">Applied ({{ ml_rep.enrollment.model_version }})</span>
+          <span class="muted">Buffer {{ ml_rep.enrollment.buffer_pct }}% · {{ ml_rep.enrollment.overridden_count }} manual override(s)</span>
+        {% else %}
+          <span class="pill pill-muted">Deterministic fallback</span>
+          <span class="muted">{{ ml_rep.enrollment.fallback_reason }}</span>
+        {% endif %}
+      </div>
+      <div>
+        <strong>Teacher slot preferences:</strong>
+        {% if ml_rep.teacher_preference.ml_used %}
+          <span class="pill pill-ok">Applied ({{ ml_rep.teacher_preference.model_version }})</span>
+          <span class="muted">{{ ml_rep.teacher_preference.scored_pairs }} slot scores (soft penalty only)</span>
+        {% else %}
+          <span class="pill pill-muted">Rule-based fallback</span>
+          <span class="muted">{{ ml_rep.teacher_preference.fallback_reason }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
 
   {% if soft %}
   <section class="card glass" aria-labelledby="soft-title" style="margin-bottom:1rem">

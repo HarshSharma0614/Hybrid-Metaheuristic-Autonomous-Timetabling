@@ -18,13 +18,15 @@ HARD_CONSTRAINTS = [
     (8, "Section overlap", "A student section cannot have two classes at the same time."),
     (9, "No duplicates", "The same class is never scheduled twice."),
     (10, "Valid data", "Every class has a real teacher (the course's teacher), an in-service room and a real slot."),
+    (11, "Teacher workload", "A teacher's scheduled weekly hours must not exceed their maximum weekly hours."),
 ]
 
 
-def eligible_rooms(problem, course):
-    """Rooms that are in service, of the right type and big enough for this course."""
+def eligible_rooms(problem, course, students=None):
+    """Rooms that are in service, of the right type and big enough for this class."""
+    needed = course.students if students is None else students
     return [r for r in problem.rooms.values()
-            if r.available and r.room_type == course.room_type and r.capacity >= course.students]
+            if r.available and r.room_type == course.room_type and r.capacity >= needed]
 
 
 def eligible_slots(problem, course):

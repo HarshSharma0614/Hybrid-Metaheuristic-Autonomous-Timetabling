@@ -127,7 +127,8 @@ def test_regenerating_keeps_history_and_latest_wins(generated_app):
     run_generation_now(generated_app, seed=5)
     with generated_app.app_context():
         assert Generation.query.count() == 2
-        assert latest_published().id == 2
+        assert latest_published().id == 1
+        assert db.session.get(Generation, 2).lifecycle_state == "draft"
 
 
 # ----------------------------------------------------- re-validation
@@ -325,5 +326,5 @@ def test_schema_upgrade_adds_missing_columns(app):
         assert "report" not in before
         changed = upgrade_schema(db)
         after = {c["name"] for c in inspect(db.engine).get_columns("generations")}
-        assert {"stage", "report"} <= after and set(changed) == {"generations.stage", "generations.report"}
+        assert {"stage", "report"} <= after and {"generations.stage", "generations.report"} <= set(changed)
         assert upgrade_schema(db) == []                      # running it again changes nothing

@@ -1,0 +1,20 @@
+{
+  "enrollment_rows": 540,
+  "enrollment_terms": 6,
+  "enrollment_courses": 30,
+  "teacher_preference_rows": 7200,
+  "teacher_count": 30,
+  "teacher_days": 5,
+  "teacher_periods": 8,
+  "teacher_label_counts": {
+    "preferred": 3262,
+    "not_preferred": 3938
+  },
+  "attendance_rows": 1080,
+  "attendance_days": 5,
+  "attendance_year_terms": 6,
+  "attendance_verification_status_values": [
+    "synthetic"
+  ],
+  "teacher_ref_scheme": "TCH-sha256(teacher_ref_v1:<seeded Teacher integer ID>)[:10]"
+}

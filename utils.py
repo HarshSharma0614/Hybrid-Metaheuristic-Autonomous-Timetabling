@@ -2,9 +2,11 @@
 utils.py - small helper functions shared by several route files.
 """
 import re
+from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
 
-from flask import request
+import pytz
+from flask import current_app, has_app_context, request
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -45,3 +47,18 @@ def is_safe_redirect_target(target):
 def dashboard_endpoint(user):
     """Which dashboard should this user land on after logging in?"""
     return {"admin": "admin.dashboard", "teacher": "teacher.dashboard"}.get(user.role, "student.dashboard")
+
+
+def local_now(tz_name=None):
+    """Return naive local datetime in the configured university timezone (default Asia/Kolkata)."""
+    name = tz_name or (current_app.config.get("TIMEZONE", "Asia/Kolkata") if has_app_context() else "Asia/Kolkata")
+    try:
+        tz = pytz.timezone(name)
+    except Exception:
+        tz = pytz.timezone("Asia/Kolkata")
+    return datetime.now(timezone.utc).astimezone(tz).replace(tzinfo=None)
+
+
+def local_today(tz_name=None):
+    """Return today's date in the configured university timezone."""
+    return local_now(tz_name).date()

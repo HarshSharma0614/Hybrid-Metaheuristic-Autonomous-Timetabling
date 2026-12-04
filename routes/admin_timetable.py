@@ -8,8 +8,11 @@ routes/admin_timetable.py - generate a timetable, watch progress, review the res
     /admin/generations/<id>/validate   re-check a saved timetable (POST)
     /admin/generations/<id>/delete     delete a run (POST)
 """
+from datetime import date as ddate
 from flask import (abort, current_app, flash, jsonify, redirect, render_template,
                    request, url_for)
+from flask_login import current_user
+from sqlalchemy.orm import joinedload
 
 from extensions import db
 from models import (DAYS, ConstraintSetting, Generation, Section, Teacher,
@@ -22,7 +25,9 @@ from solver.objective import SOFT_CONSTRAINTS, ensure_default_settings
 from solver.precheck import has_errors, run_precheck
 from solver.problem import load_problem
 from solver.runner import (STAGES, active_run, create_generation, revalidate,
-                           start_generation)
+                           start_generation, transition_generation)
+from ml.services.enrollment import preview_enrollment_forecasts
+from ml.services.registry import get_ml_flags, load_trained_artifact
 
 
 def weights_for_display():
@@ -32,6 +37,39 @@ def weights_for_display():
             for s in ConstraintSetting.query.order_by(ConstraintSetting.id)]
 
 
+def _safe_float_flag(flags, key, default=10.0, minimum=0.0, maximum=50.0):
+    """Safely parse a numeric MLSetting flag without ever raising a 500."""
+    raw = (flags or {}).get(key, default)
+    try:
+        val = float(raw if str(raw).strip() != "" else default)
+    except (TypeError, ValueError):
+        val = float(default)
+    return max(minimum, min(maximum, val))
+
+
+def _safe_artifact_status(model_key):
+    """Load artifact readiness status for the Generate page without ever raising a 500."""
+    try:
+        est, meta, err = load_trained_artifact(model_key)
+        meta = meta or {}
+        return {
+            "ok": est is not None,
+            "model_version": meta.get("model_version"),
+            "data_provenance": meta.get("data_provenance"),
+            "is_stale": bool(meta.get("is_stale")) or (bool(err) and "RETRAINING_REQUIRED" in str(err)),
+            "reason": err,
+        }
+    except Exception as exc:
+        current_app.logger.exception("Failed loading ML artifact '%s' on /admin/generate", model_key)
+        return {
+            "ok": False,
+            "model_version": None,
+            "data_provenance": None,
+            "is_stale": False,
+            "reason": f"Artifact check failed safely ({type(exc).__name__}); using deterministic fallback.",
+        }
+
+
 @admin_bp.route("/generate", methods=["GET", "POST"])
 def generate():
     problem = load_problem()
@@ -39,15 +77,56 @@ def generate():
     blocked = has_errors(issues)
     running = active_run()
     max_limit = current_app.config["SOLVER_MAX_TIME_LIMIT"]
-    settings = {"time_limit": current_app.config["SOLVER_DEFAULT_TIME_LIMIT"], "seed": 42,
-                "optimize": True, "sa_iterations": 50000, "sa_time_limit": 30}
+
+    ml_flags = get_ml_flags()
+    default_buf = _safe_float_flag(ml_flags, "ml_enrollment_buffer_pct", default=10.0)
+    enr_artifact = _safe_artifact_status("enrollment")
+    tp_artifact = _safe_artifact_status("teacher-preference")
+
+    settings = {
+        "time_limit": current_app.config["SOLVER_DEFAULT_TIME_LIMIT"],
+        "seed": 42,
+        "optimize": True,
+        "sa_iterations": 50000,
+        "sa_time_limit": 30,
+        "use_ml_enrollment": ml_flags.get("ml_enrollment_enabled") == "1",
+        "use_ml_teacher_pref": ml_flags.get("ml_teacher_pref_enabled") == "1",
+        "enrollment_buffer_pct": default_buf,
+    }
     errors = {}
+    enrollment_overrides = {}
 
     if request.method == "POST":
-        settings = {"time_limit": request.form.get("time_limit", ""), "seed": request.form.get("seed", ""),
-                    "optimize": request.form.get("optimize") == "1",
-                    "sa_iterations": request.form.get("sa_iterations", ""),
-                    "sa_time_limit": request.form.get("sa_time_limit", "")}
+        use_ml_enr = request.form.get("use_ml_enrollment") == "1"
+        use_ml_tp = request.form.get("use_ml_teacher_pref") == "1"
+        buf_raw = request.form.get("enrollment_buffer_pct", str(default_buf)).strip()
+        try:
+            buf_val = max(0.0, min(50.0, float(buf_raw or default_buf)))
+        except ValueError:
+            buf_val = default_buf
+            errors["enrollment_buffer_pct"] = "Enter a safety buffer between 0 and 50%."
+
+        for key, val in request.form.items():
+            if key.startswith("enr_override_") and val.strip():
+                parts = key.split("_")
+                if len(parts) == 4:
+                    try:
+                        cid, sid, ov = int(parts[2]), int(parts[3]), int(val.strip())
+                        if ov >= 0:
+                            enrollment_overrides[(cid, sid)] = ov
+                    except ValueError:
+                        pass
+
+        settings = {
+            "time_limit": request.form.get("time_limit", ""),
+            "seed": request.form.get("seed", ""),
+            "optimize": request.form.get("optimize") == "1",
+            "sa_iterations": request.form.get("sa_iterations", ""),
+            "sa_time_limit": request.form.get("sa_time_limit", ""),
+            "use_ml_enrollment": use_ml_enr,
+            "use_ml_teacher_pref": use_ml_tp,
+            "enrollment_buffer_pct": buf_val,
+        }
         time_limit = clean_int(request.form, "time_limit", "Time limit", errors, minimum=5, maximum=max_limit)
         seed = clean_int(request.form, "seed", "Random seed", errors, minimum=0, maximum=1_000_000)
         sa_iterations, sa_time_limit = 0, 30
@@ -63,10 +142,34 @@ def generate():
         if blocked:
             flash("Fix the errors listed below before generating.", "danger")
         elif not errors:
+            ml_options = {
+                "use_ml_enrollment": use_ml_enr,
+                "use_ml_teacher_pref": use_ml_tp,
+                "enrollment_buffer_pct": buf_val,
+                "enrollment_overrides": enrollment_overrides,
+            }
             gen_id = create_generation()
             start_generation(current_app._get_current_object(), gen_id, time_limit, seed,
-                             sa_iterations, sa_time_limit)
+                             sa_iterations, sa_time_limit, ml_options=ml_options)
             return redirect(url_for("admin.generations_detail", gen_id=gen_id))
+
+    try:
+        enrollment_preview = preview_enrollment_forecasts(
+            problem,
+            enabled=bool(settings["use_ml_enrollment"] and enr_artifact["ok"]),
+            buffer_pct=_safe_float_flag(settings, "enrollment_buffer_pct", default=default_buf),
+            overrides=enrollment_overrides,
+        )
+    except Exception as exc:
+        current_app.logger.exception("Failed building enrolment preview on /admin/generate")
+        enrollment_preview = {
+            "ml_used": False,
+            "model_version": None,
+            "buffer_pct": default_buf,
+            "fallback_reason": f"Preview unavailable ({type(exc).__name__}); deterministic counts will be used.",
+            "items": [],
+            "planned_map": {},
+        }
 
     overview = {
         "courses": len(problem.courses), "sections": len(problem.sections),
@@ -78,6 +181,9 @@ def generate():
         "admin/generate.html", issues=issues, blocked=blocked, running=running, overview=overview,
         settings=settings, errors=errors, max_limit=max_limit, constraints=HARD_CONSTRAINTS,
         weights=weights_for_display(),
+        ml_enr_artifact=enr_artifact,
+        ml_tp_artifact=tp_artifact,
+        enrollment_preview=enrollment_preview,
     ), (400 if (errors or (request.method == "POST" and blocked)) else 200)
 
 
@@ -119,7 +225,12 @@ def generations_detail(gen_id):
 
     if gen.status == "completed":
         section_id, teacher_id = as_int(request.args.get("section")), as_int(request.args.get("teacher"))
-        query = TimetableEntry.query.filter_by(generation_id=gen.id)
+        query = (TimetableEntry.query.filter_by(generation_id=gen.id)
+                 .options(joinedload(TimetableEntry.section).joinedload(Section.department),
+                          joinedload(TimetableEntry.timeslot),
+                          joinedload(TimetableEntry.course),
+                          joinedload(TimetableEntry.teacher),
+                          joinedload(TimetableEntry.classroom)))
         if section_id:
             query = query.filter_by(section_id=section_id)
         if teacher_id:
@@ -164,6 +275,36 @@ def generations_validate(gen_id):
                   "Generate a new timetable.", "danger")
         else:
             flash("Every hard constraint still passes against the current data.", "success")
+    return redirect(url_for("admin.generations_detail", gen_id=gen.id))
+
+
+@admin_bp.route("/generations/<int:gen_id>/lifecycle", methods=["POST"])
+def generations_lifecycle(gen_id):
+    gen = db.session.get(Generation, gen_id)
+    if gen is None:
+        abort(404)
+    action = request.form.get("action", "").strip()
+    eff_raw = request.form.get("effective_from", "").strip()
+    eff_date = None
+    if eff_raw:
+        try:
+            eff_date = ddate.fromisoformat(eff_raw)
+        except ValueError:
+            flash("Invalid effective date format (use YYYY-MM-DD).", "danger")
+            return redirect(url_for("admin.generations_detail", gen_id=gen.id))
+    try:
+        transition_generation(gen, action, actor_id=current_user.id, effective_from=eff_date)
+    except ValueError as err:
+        flash(str(err), "danger")
+    else:
+        labels = {
+            "submit_review": "Submitted for review.",
+            "approve": "Timetable approved.",
+            "publish": "Timetable published to students and teachers.",
+            "rollback": "Rolled back: this timetable is now live.",
+            "unpublish": "Timetable unpublished (moved to Draft).",
+        }
+        flash(labels.get(action, "Lifecycle updated."), "success")
     return redirect(url_for("admin.generations_detail", gen_id=gen.id))
 
 

@@ -57,6 +57,7 @@ def build_slot_grid():
 # --------------------------------------------------------------------------
 class DepartmentResource(Resource):
     key, singular, plural, icon = "departments", "department", "departments", "building-2"
+    invalidates_timetable = True
     model = Department
     headers = ["Code", "Name", "Courses", "Teachers", "Sections", "Students"]
     intro = ("Departments group courses, teachers and student sections. A department that only "
@@ -114,6 +115,7 @@ class DepartmentResource(Resource):
 # --------------------------------------------------------------------------
 class TeacherResource(Resource):
     key, singular, plural, icon = "teachers", "teacher", "teachers", "users"
+    invalidates_timetable = True
     model = Teacher
     headers = ["Name", "Email", "Department", "Availability", "Preferred slots", "Courses"]
     intro = ("Set when each teacher can teach. The solver never schedules a teacher outside "
@@ -225,6 +227,7 @@ class TeacherResource(Resource):
 # --------------------------------------------------------------------------
 class ClassroomResource(Resource):
     key, singular, plural, icon = "classrooms", "classroom", "classrooms", "door-open"
+    invalidates_timetable = True
     model = Classroom
     headers = ["Room", "Building", "Capacity", "Type", "Status"]
     intro = "Rooms are matched to courses by type and capacity. Mark a room out of service to keep it out of new timetables."
@@ -290,6 +293,7 @@ class ClassroomResource(Resource):
 # --------------------------------------------------------------------------
 class TimeSlotResource(Resource):
     key, singular, plural, icon = "timeslots", "time slot", "time slots", "clock"
+    invalidates_timetable = True
     model = TimeSlot
     headers = ["Day", "Period", "Starts", "Ends"]
     intro = ("One slot is one class period. Use 'Add a whole week' to create them all at once. "
@@ -382,6 +386,7 @@ class TimeSlotResource(Resource):
 # --------------------------------------------------------------------------
 class SectionResource(Resource):
     key, singular, plural, icon = "sections", "section", "sections", "graduation-cap"
+    invalidates_timetable = True
     model = Section
     headers = ["Section", "Department", "Semester", "Students", "Signed-in students"]
     intro = ("A section is a group of students who attend all their classes together, "
@@ -454,6 +459,7 @@ class SectionResource(Resource):
 # --------------------------------------------------------------------------
 class CourseResource(Resource):
     key, singular, plural, icon = "courses", "course", "courses", "book-open"
+    invalidates_timetable = True
     model = Course
     headers = ["Code", "Course", "Department", "Sem", "Teacher", "Room type", "Per week", "Students"]
     intro = ("Every course is scheduled for each section of its department and semester. "

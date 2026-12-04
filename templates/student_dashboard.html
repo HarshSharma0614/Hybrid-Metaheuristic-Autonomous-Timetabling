@@ -3,11 +3,23 @@
 {% block page_title %}Dashboard{% endblock %}
 
 {% block content %}
-<div class="page-intro">
-  <h2>Hello, {{ current_user.name.split()[0] }}</h2>
-  <p>Your timetable will appear here once your college publishes one.</p>
-</div>
-
+<section class="dash-hero" aria-label="Student dashboard overview">
+  <span class="hero-orb hero-orb-1" aria-hidden="true"></span>
+  <span class="hero-orb hero-orb-2" aria-hidden="true"></span>
+  <span class="hero-orb hero-orb-3" aria-hidden="true"></span>
+  <div class="dash-hero-left">
+    <div class="hero-badge-row">
+      <span class="hero-live-pill"><span class="live-dot"></span> Student Portal</span>
+      <span class="hero-clock-pill"><i data-lucide="clock"></i> <span data-live-clock>Live</span></span>
+    </div>
+    <h2>Hello, {{ current_user.name.split()[0] }} <span class="wave-hand" aria-hidden="true">&#x1F44B;</span></h2>
+    <p>Your timetable will appear here once your college publishes one.</p>
+  </div>
+  <div class="dash-hero-actions">
+    <a class="btn btn-primary" href="{{ url_for('student.timetable') }}"><i data-lucide="calendar-days"></i> Weekly Timetable</a>
+    <a class="btn btn-ghost" href="{{ url_for('campus.index') }}"><i data-lucide="map"></i> Campus Map</a>
+  </div>
+</section>
 
 {% if pending_swap %}
 <div class="banner" role="status">
@@ -18,7 +30,8 @@
 {% endif %}
 
 {% if latest and current_user.section_id %}
-<section class="card glass interactive-card glow-purple float-card" style="--float-delay: 0.6s; margin-bottom:1rem" aria-labelledby="next-title">
+<section class="card glass dash-card next-class-card interactive-card glow-purple float-card" style="--float-delay: 0.6s; margin-bottom:1.25rem" aria-labelledby="next-title">
+  <span class="nc-eyebrow"><span class="dot"></span> Up next for you</span>
   <h3 id="next-title">Next class</h3>
   {% if next_card %}
     <p><b>{{ next_card.course_code }}</b> {{ next_card.course_name }} - {{ next_card.day }} {{ next_card.start }}-{{ next_card.end }},
@@ -29,7 +42,7 @@
   {% endif %}
 
   {% if today_classes %}
-    <h4 style="margin-top:1rem">Today</h4>
+    <h4 style="margin-top:0.8rem">Today</h4>
     <ul class="checkin-list">
       {% for row in today_classes %}
         <li class="checkin-row">
@@ -52,7 +65,7 @@
     </ul>
   {% endif %}
 
-  <p style="margin-top:0.8rem">
+  <p style="margin-top:0.9rem">
     <a class="btn btn-ghost btn-sm" href="{{ url_for('student.attendance') }}"><i data-lucide="clipboard-check"></i> Attendance history</a>
     <button type="button" class="btn btn-ghost btn-sm" id="enable-reminders-btn" hidden><i data-lucide="bell"></i> Enable browser reminders</button>
   </p>
@@ -60,8 +73,8 @@
 {% endif %}
 
 <div class="two-col">
-  <section class="card glass interactive-card glow-lime" aria-labelledby="status-title">
-    <h3 id="status-title">Your classes this week</h3>
+  <section class="card glass dash-card interactive-card glow-lime" aria-labelledby="status-title">
+    <h3 id="status-title"><i data-lucide="calendar-range"></i> Your classes this week</h3>
     {% if not latest %}
       <p>No timetable has been published yet. Check back after your administrator runs the scheduler.</p>
     {% elif not current_user.section_id %}
@@ -97,8 +110,8 @@
     {% endif %}
   </section>
 
-  <section class="card glass interactive-card glow-cyan" aria-labelledby="profile-title">
-    <h3 id="profile-title">Your profile</h3>
+  <section class="card glass dash-card interactive-card glow-cyan" aria-labelledby="profile-title">
+    <h3 id="profile-title"><i data-lucide="user-round"></i> Your profile</h3>
     <dl class="dl">
       <dt>Name</dt><dd>{{ current_user.name }}</dd>
       <dt>Email</dt><dd>{{ current_user.email }}</dd>

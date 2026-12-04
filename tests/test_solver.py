@@ -34,7 +34,7 @@ def test_solver_solves_sample_college(solved):
     assert len(assignments) == sum(r.count for r in problem.requirements) == 58
     violations, checks = validate(problem, assignments)
     assert violations == []
-    assert all(c["passed"] for c in checks) and len(checks) == 10
+    assert all(c["passed"] for c in checks) and len(checks) == 11
 
 
 def test_same_seed_gives_same_timetable(demo_app):

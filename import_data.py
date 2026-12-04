@@ -24,7 +24,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from extensions import db
-from models import (DAYS, Classroom, Course, Department, Section, Teacher, TimeSlot)
+from models import (DAYS, Classroom, Course, Department, Section, Teacher, TimeSlot, User)
 
 MAX_ROWS = 5000
 MAX_COLUMNS = 40
@@ -308,8 +308,76 @@ class CoursesKind(Kind):
                 "student_count": row["students"]}, []
 
 
+class StudentsKind(Kind):
+    key, label = "students", "Students"
+    field_columns = {"department_id": "department", "section_id": "section"}
+    help = ("One row per student. Optional 'department', 'semester', 'section' assign the student to a cohort; "
+            "if 'password' is empty for a new student, a secure temporary password is generated.")
+    required = ["name", "email"]
+    optional = ["roll_number", "department", "semester", "section", "password"]
+    example = [{"name": "Ananya Roy", "email": "ananya.roy@university.edu", "roll_number": "2026CSE01",
+                "department": "CSE", "semester": "3", "section": "A", "password": "StudentPass1"},
+               {"name": "Rohan Das", "email": "rohan.das@university.edu", "roll_number": "2026ME01",
+                "department": "ME", "semester": "3", "section": "A", "password": ""}]
+
+    def resource(self):
+        from routes.admin_users import UserResource
+        return UserResource()
+
+    def natural_key(self, row):
+        return row["email"].strip().lower()
+
+    def find_existing(self, row):
+        return User.query.filter(func.lower(User.email) == row["email"].strip().lower()).first()
+
+    def to_form(self, row):
+        dept_id, sem, sec_id = "", (row.get("semester") or "").strip(), ""
+        dept_raw = (row.get("department") or "").strip()
+        sec_raw = (row.get("section") or "").strip()
+        if dept_raw:
+            dept = find_department(dept_raw)
+            if dept is None:
+                return None, [f"Department '{dept_raw}' does not exist."]
+            dept_id = str(dept.id)
+            if sec_raw:
+                if not sem:
+                    return None, ["Provide 'semester' when specifying 'section'."]
+                try:
+                    sem_int = int(sem)
+                except ValueError:
+                    return None, [f"Invalid semester '{sem}'."]
+                sec = Section.query.filter(
+                    Section.department_id == dept.id, Section.semester == sem_int,
+                    func.lower(Section.name) == sec_raw.lower()
+                ).first()
+                if sec is None:
+                    return None, [f"Section '{sec_raw}' not found in {dept.code} semester {sem_int}."]
+                sec_id = str(sec.id)
+        elif sec_raw:
+            return None, ["Provide 'department' and 'semester' when specifying 'section'."]
+
+        pw = (row.get("password") or "").strip()
+        if not pw and self.find_existing(row) is None:
+            pw = f"Temp{secrets.token_hex(4)}1"
+
+        return {
+            "name": row["name"],
+            "email": row["email"],
+            "role": "student",
+            "department_id": dept_id,
+            "semester": sem,
+            "section_id": sec_id,
+            "roll_number": (row.get("roll_number") or "").strip(),
+            "account_active": "1",
+            "password": pw,
+        }, []
+
+    def display(self, row):
+        return row["email"]
+
+
 KINDS = {k.key: k for k in (DepartmentsKind(), TimeSlotsKind(), TeachersKind(), ClassroomsKind(),
-                            SectionsKind(), CoursesKind())}
+                            SectionsKind(), CoursesKind(), StudentsKind())}
 
 
 # ---------------------------------------------------------------- reading

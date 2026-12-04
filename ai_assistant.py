@@ -2,33 +2,42 @@
 ai_assistant.py - service layer behind the "AI Timetable Assistant" page.
 
 Design:
-  1. `gather_facts()` computes real numbers from the currently published
-     timetable (or the latest run, if nothing is published): busiest day,
-     idle time per teacher, room utilisation, soft-constraint penalties,
-     failure reasons. Nothing here is invented.
-  2. `answer()` matches the admin's question to the relevant fact(s) and
-     returns a plain-language answer built only from those numbers.
-  3. If an `ANTHROPIC_API_KEY` environment variable is set, `answer()` asks
-     the model to phrase the answer in natural language - but it is only
-     ever allowed to use the facts we computed in step 1, so it cannot
-     invent data either. Without a key, the deterministic summary from
-     step 2 is returned as-is. The key is read from the environment on the
-     server only; it is never sent to the browser.
+  1. `gather_facts()` computes real numbers from the current database & published
+     timetable (departments, courses, teachers, rooms, busiest day, idle time per
+     teacher, room utilisation, soft-constraint penalties, failure reasons).
+  2. If a Google Gemini / Vertex AI Express Mode key (`GEMINI_API_KEY`,
+     `VERTEX_API_KEY`, or `GOOGLE_API_KEY`) or `ANTHROPIC_API_KEY` is configured
+     (via environment or local `.env`), `answer()` calls the live LLM so the bot
+     can answer all questions (both timetable analytics grounded in real DB facts
+     and general/academic/platform questions).
+  3. Without a key (or if the external API is unreachable), `_deterministic_answer()`
+     returns an honest database-backed fallback summary. API keys stay strictly on
+     the server and are never sent to the browser.
 """
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 
-from models import DAYS, Classroom, Generation, TimeSlot
+from flask import has_app_context, current_app
+
+from models import (DAYS, Classroom, Course, Department, Generation, LeaveRequest,
+                    Section, SwapRequest, Teacher, TimeSlot, User)
 from solver.objective import SOFT_CONSTRAINTS
 from solver.quality import compute_quality
 from solver.runner import latest_published
 from timetable_view import load_cards
 
+log = logging.getLogger(__name__)
+
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_MODEL = "claude-sonnet-4-6"
+
+VERTEX_EXPRESS_URL = "https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent"
+GEMINI_STUDIO_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+DEFAULT_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite")
 
 SUGGESTED_QUESTIONS = [
     "Which day is the most overloaded?",
@@ -48,10 +57,25 @@ def _period_gaps(periods):
 
 
 def gather_facts():
-    """Real numbers about the current timetable, computed fresh from the database."""
+    """Real numbers about the university & current timetable, computed fresh from the database."""
     published = latest_published()
     last_generation = Generation.query.order_by(Generation.generated_at.desc()).first()
-    facts = {"has_timetable": published is not None, "last_generation": None, "quality": None}
+    facts = {
+        "has_timetable": published is not None,
+        "last_generation": None,
+        "quality": None,
+        "university_overview": {
+            "departments": Department.query.count(),
+            "courses": Course.query.count(),
+            "teachers": Teacher.query.count(),
+            "classrooms": Classroom.query.count(),
+            "sections": Section.query.count(),
+            "timeslots": TimeSlot.query.count(),
+            "students": User.query.filter_by(role="student").count(),
+            "pending_leaves": LeaveRequest.query.filter_by(status="pending").count(),
+            "pending_swaps": SwapRequest.query.filter_by(status="pending").count(),
+        },
+    }
 
     if last_generation is not None:
         facts["last_generation"] = {
@@ -189,20 +213,112 @@ def _deterministic_answer(question, facts):
             "failures using your real data. Right now: " + ", ".join(parts) + ".")
 
 
-def _call_anthropic(question, facts):
-    """Ask a real LLM to phrase the answer, grounded strictly in `facts`. Returns None on any failure."""
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
+def _get_gemini_api_key():
+    for var in ("GEMINI_API_KEY", "VERTEX_API_KEY", "GOOGLE_API_KEY"):
+        val = (os.environ.get(var) or "").strip()
+        if val:
+            return val
+    return ""
+
+
+def _build_system_prompt():
+    return (
+        "You are Timmy, the helpful AI Assistant inside Timetable AI (a university scheduling, "
+        "academic management, and ML analytics platform). "
+        "You can answer ANY question the user asks — including timetable/university analytics, "
+        "scheduling optimization tips, ML dashboard questions, academic/study help, and general knowledge. "
+        "Rules:\n"
+        "1. When the question is about this university's timetable, teachers, rooms, courses, sections, "
+        "conflicts, quality score, or pending requests, use ONLY the real JSON database facts provided below "
+        "and never invent fake university numbers.\n"
+        "2. When the question is a general, technical, academic, or how-to question not about database counts, "
+        "answer it clearly, accurately, and helpfully using your general knowledge.\n"
+        "3. Reply in the same language/style the user uses (e.g., English, Hindi, or Hinglish) and keep answers "
+        "clear, structured, and concise."
+    )
+
+
+def _call_gemini(question, facts):
+    """Call Google Gemini API (`generativelanguage.googleapis.com`, falling back to Vertex Express). Returns text or None."""
+    api_key = _get_gemini_api_key()
     if not api_key:
         return None
-    system = (
-        "You are the AI Timetable Assistant inside a university scheduling tool. "
-        "Answer the administrator's question in 2-4 sentences, using ONLY the JSON facts provided. "
-        "Never invent numbers that are not in the facts. If the facts don't cover the question, say so."
-    )
+
+    env_model = (os.environ.get("GEMINI_MODEL") or "").strip()
+    models = ([env_model] if env_model else []) + [m for m in DEFAULT_GEMINI_MODELS if m != env_model]
+    endpoints = [GEMINI_STUDIO_URL]
+    if api_key.startswith("AQ."):
+        endpoints.append(VERTEX_EXPRESS_URL)
+
+    payload = json.dumps({
+        "systemInstruction": {
+            "parts": [{"text": _build_system_prompt()}]
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "text": (
+                            f"Live University Database Facts (JSON):\n{json.dumps(facts, default=str)}\n\n"
+                            f"User Question: {question}"
+                        )
+                    }
+                ],
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.4,
+            "maxOutputTokens": 1024,
+        },
+    }).encode("utf-8")
+
+    for base_url in endpoints:
+        for model_id in models:
+            url = base_url.format(model=model_id)
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                method="POST",
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                candidates = data.get("candidates") or []
+                if not candidates:
+                    continue
+                parts = (candidates[0].get("content") or {}).get("parts") or []
+                text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text")).strip()
+                if text:
+                    return text
+            except urllib.error.HTTPError as exc:
+                err_body = ""
+                try:
+                    err_body = exc.read().decode("utf-8", errors="ignore")[:300]
+                except Exception:
+                    pass
+                log.warning("Gemini API HTTP %s for %s (%s): %s", exc.code, model_id, base_url.split("/")[2], err_body)
+                if exc.code in (401, 403):
+                    break  # try next endpoint if available, don't retry models on same forbidden endpoint
+            except (urllib.error.URLError, ValueError, KeyError, TimeoutError) as exc:
+                log.warning("Gemini API request failed for %s: %s", model_id, exc)
+                return None
+    return None
+
+
+def _call_anthropic(question, facts):
+    """Ask Anthropic Claude to answer, grounded in `facts`. Returns None on any failure."""
+    api_key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
+    if not api_key:
+        return None
     body = json.dumps({
         "model": ANTHROPIC_MODEL,
-        "max_tokens": 400,
-        "system": system,
+        "max_tokens": 800,
+        "system": _build_system_prompt(),
         "messages": [{"role": "user", "content": f"Facts: {json.dumps(facts, default=str)}\n\nQuestion: {question}"}],
     }).encode("utf-8")
     req = urllib.request.Request(ANTHROPIC_URL, data=body, method="POST", headers={
@@ -219,10 +335,31 @@ def _call_anthropic(question, facts):
         return None
 
 
+def _allow_external_llm():
+    if has_app_context() and current_app.config.get("TESTING") and not current_app.config.get("AI_ENABLE_EXTERNAL_IN_TESTS"):
+        return False
+    return True
+
+
 def answer(question, facts=None):
     """Public entry point used by the /admin/ai-assistant route."""
     facts = facts if facts is not None else gather_facts()
-    llm_text = _call_anthropic(question, facts)
-    if llm_text:
-        return {"text": llm_text, "source": "ai"}
-    return {"text": _deterministic_answer(question, facts), "source": "data"}
+    gemini_key = _get_gemini_api_key()
+    anthropic_key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
+    has_key = bool(gemini_key or anthropic_key)
+
+    if _allow_external_llm():
+        if gemini_key:
+            llm_text = _call_gemini(question, facts)
+            if llm_text:
+                return {"text": llm_text, "source": "ai", "provider": "gemini", "provider_fallback": False}
+        if anthropic_key:
+            llm_text = _call_anthropic(question, facts)
+            if llm_text:
+                return {"text": llm_text, "source": "ai", "provider": "anthropic", "provider_fallback": False}
+
+    return {
+        "text": _deterministic_answer(question, facts),
+        "source": "data",
+        "provider_fallback": has_key and _allow_external_llm(),
+    }

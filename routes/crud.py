@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 from audit import record, record_changes
 from extensions import db
+from solver.runner import mark_timetables_stale
 
 
 def field(name, label, kind="text", **options):
@@ -46,6 +47,7 @@ class Resource:
     headers = []        # column titles of the list table
     intro = ""          # one line of help shown above the table
     header_actions = [] # extra buttons: [(label, endpoint)]
+    invalidates_timetable = False
 
     def query(self, filters):
         return self.model.query
@@ -181,6 +183,8 @@ def register_resource(blueprint, res):
                         db.session.commit()
                     except Exception:
                         db.session.rollback()   # the save above already succeeded; never lose it over a logging bug
+                    if res.invalidates_timetable:
+                        mark_timetables_stale(f"{res.singular.capitalize()} {'updated' if obj else 'added'}: {res.label_of(target)}")
                     return redirect(url_for(list_endpoint))
             form_values = res.posted_values(request.form)
         else:
@@ -216,6 +220,8 @@ def register_resource(blueprint, res):
                 db.session.commit()
             except Exception:
                 db.session.rollback()
+            if res.invalidates_timetable:
+                mark_timetables_stale(f"{res.singular.capitalize()} deleted: {name}")
         return redirect(url_for(list_endpoint))
 
     blueprint.add_url_rule(f"/{res.key}", f"{res.key}_list", list_view)

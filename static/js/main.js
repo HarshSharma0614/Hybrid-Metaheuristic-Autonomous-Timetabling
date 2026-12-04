@@ -13,30 +13,17 @@
     }
   }
 
-  /* ---- Theme picker: System / Midnight / Aurora / Ocean / Light ----
-     "system" is stored as the preference and kept in sync with the OS;
-     the other four are fixed choices that override the OS setting. */
-  var lightMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
-
-  function resolveTheme(pref) {
-    if (pref !== "system") return pref;
-    return (lightMedia && lightMedia.matches) ? "light" : "midnight";
-  }
+  /* ---- Theme picker: Prism Light (default) / Blossom Aurora / Sunset Peach / Mint Breeze / Midnight ---- */
   function setTheme(pref) {
-    var resolved = resolveTheme(pref);
-    root.setAttribute("data-theme", resolved);
+    var valid = ["light", "pastel", "sunset", "mint", "midnight"];
+    if (!pref || valid.indexOf(pref) === -1) pref = "light";
+    root.setAttribute("data-theme", pref);
     root.setAttribute("data-theme-pref", pref);
-    try { localStorage.setItem("theme", pref); } catch (e) { /* storage blocked: ignore */ }
+    try { localStorage.setItem("theme_v2", pref); } catch (e) { /* storage blocked: ignore */ }
     document.querySelectorAll("[data-theme-option]").forEach(function (b) {
       b.classList.toggle("active", b.dataset.themeOption === pref);
     });
-  }
-  if (lightMedia) {
-    var onSystemChange = function () {
-      if (root.getAttribute("data-theme-pref") === "system") setTheme("system");
-    };
-    if (lightMedia.addEventListener) lightMedia.addEventListener("change", onSystemChange);
-    else if (lightMedia.addListener) lightMedia.addListener(onSystemChange); // older Safari
+    document.dispatchEvent(new CustomEvent("theme:changed", { detail: { theme: pref } }));
   }
   document.querySelectorAll("[data-theme-menu-toggle]").forEach(function (btn) {
     var menu = btn.parentElement.querySelector("[data-theme-menu]");
@@ -56,7 +43,7 @@
   document.querySelectorAll("[data-theme-option]").forEach(function (btn) {
     btn.addEventListener("click", function () { setTheme(btn.dataset.themeOption); });
   });
-  setTheme(root.getAttribute("data-theme-pref") || "system");
+  setTheme(root.getAttribute("data-theme-pref") || "light");
 
   /* ---- Loading screen (once per browser session) ---- */
   function hideLoader() {
@@ -151,78 +138,7 @@
     })();
   }
 
-  /* ---- Layer 3: floating particles, drawn on a lightweight canvas ---- */
-  (function particles() {
-    var canvas = document.getElementById("bg-particles");
-    if (!canvas || reduceMotion) return;
-    var ctx = canvas.getContext("2d");
-    var dots = [], dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var color = getComputedStyle(root).getPropertyValue("--particle").trim() || "rgba(139,146,255,.5)";
-    var rgbMatch = color.match(/\d+(\.\d+)?/g) || [139, 146, 255];
-    var pr = rgbMatch[0], pg = rgbMatch[1], pb = rgbMatch[2];
-    function colorAt(alpha) { return "rgba(" + pr + "," + pg + "," + pb + "," + alpha.toFixed(2) + ")"; }
-
-    function size() {
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
-      canvas.style.width = window.innerWidth + "px";
-      canvas.style.height = window.innerHeight + "px";
-    }
-    function seed() {
-      var count = Math.min(55, Math.round((window.innerWidth * window.innerHeight) / 32000));
-      dots = [];
-      for (var i = 0; i < count; i++) {
-        dots.push({
-          x: Math.random() * window.innerWidth,
-          y: Math.random() * window.innerHeight,
-          r: 0.7 + Math.random() * 1.7,
-          speed: 0.1 + Math.random() * 0.26,
-          drift: (Math.random() - 0.5) * 0.15,
-          twinklePhase: Math.random() * Math.PI * 2,
-          twinkleSpeed: 0.008 + Math.random() * 0.014
-        });
-      }
-    }
-    function tick(ts) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-      // Faint constellation lines between nearby particles - capped distance keeps this cheap.
-      var maxLinkDist = 120;
-      ctx.lineWidth = 0.6;
-      for (var i = 0; i < dots.length; i++) {
-        for (var j = i + 1; j < dots.length; j++) {
-          var dx = dots[i].x - dots[j].x, dy = dots[i].y - dots[j].y;
-          var dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < maxLinkDist) {
-            ctx.strokeStyle = colorAt(0.08 * (1 - dist / maxLinkDist));
-            ctx.beginPath();
-            ctx.moveTo(dots[i].x, dots[i].y);
-            ctx.lineTo(dots[j].x, dots[j].y);
-            ctx.stroke();
-          }
-        }
-      }
-
-      dots.forEach(function (d) {
-        d.y -= d.speed;
-        d.x += d.drift;
-        d.twinklePhase += d.twinkleSpeed;
-        if (d.y < -4) { d.y = window.innerHeight + 4; d.x = Math.random() * window.innerWidth; }
-        if (d.x < -4) d.x = window.innerWidth + 4;
-        if (d.x > window.innerWidth + 4) d.x = -4;
-        var alpha = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(d.twinklePhase));
-        ctx.fillStyle = colorAt(alpha);
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      window.requestAnimationFrame(tick);
-    }
-    size(); seed();
-    window.addEventListener("resize", function () { size(); seed(); });
-    window.requestAnimationFrame(tick);
-  })();
+  /* ---- Layer 3 particles are handled by motion_fx.js (interactive multi-color constellation + click shockwaves) ---- */
 
   /* ---- Number count-up on stat cards ---- */
   function countUp(el, from, to, duration, onDone) {

@@ -32,3 +32,9 @@ from .university import (  # noqa: E402,F401
     SubstituteAssignment,
     TeacherExpertise,
 )
+from .ml_models import (  # noqa: E402,F401
+    MLDatasetBatch,
+    MLDatasetFile,
+    MLSetting,
+    TeacherSlotFeedback,
+)

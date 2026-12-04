@@ -1,0 +1,390 @@
+{% extends "app_base.html" %}
+{% block title %}ML Intelligence Center - {{ app_name }}{% endblock %}
+{% block page_title %}ML Intelligence Center{% endblock %}
+
+{% block content %}
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem">
+  <p class="muted" style="margin:0; max-width:740px">
+    All four ML models are wired with automatic dataset discovery, adaptive preprocessing, controlled model selection, and workflow integration.
+    Data provenance is visibly labelled as <strong>PUBLIC_OULAD</strong>, <strong>SYNTHETIC_DATA</strong>, or <strong>INSTITUTIONAL_REAL</strong>.
+  </p>
+  <div style="display:flex; flex-wrap:wrap; gap:.5rem">
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.ml_datasets') }}"><i data-lucide="database"></i> ML Data Center (Upload)</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_demo_preview') }}"><i data-lucide="flask-conical"></i> Timetable Smoke Test</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_readiness_json', mode=active_mode) }}"><i data-lucide="download"></i> Readiness JSON</a>
+  </div>
+</div>
+
+{# Dataset Scope Switcher #}
+<section class="card glass" style="margin-bottom:1rem; padding:.75rem 1rem; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem">
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:.5rem">
+    <strong>Dataset View:</strong>
+    <a class="btn btn-sm {{ 'btn-primary' if active_mode == 'default' else 'btn-ghost' }}"
+       href="{{ url_for('admin.ml_center', mode='default') }}">
+      All Active Datasets (OULAD + SYNTHETIC_DATA + Uploads)
+    </a>
+    <a class="btn btn-sm {{ 'btn-primary' if active_mode == 'real_only' else 'btn-ghost' }}"
+       href="{{ url_for('admin.ml_center', mode='real_only') }}">
+      Institutional Uploads Only
+    </a>
+  </div>
+  <span class="pill pill-ok">{{ report.summary.ready_count }} / {{ model_keys|length }} READY_TO_TRAIN · {{ report.summary.trained_count }} Trained</span>
+</section>
+
+{# Summary KPIs #}
+<div class="overview-grid">
+  <div class="mini-stat glass"><b>{{ report.summary.trained_count }} / {{ model_keys|length }}</b><span>Models trained</span></div>
+  <div class="mini-stat glass"><b>{{ report.summary.ready_count }}</b><span>Ready for local training</span></div>
+  <div class="mini-stat glass"><b>{{ batches|length }}</b><span>Uploaded dataset batches</span></div>
+  <div class="mini-stat glass"><b>{{ feedback_count }}</b><span>Teacher portal ratings</span></div>
+</div>
+
+{# Feature Flags & Safety Buffer #}
+<section class="card glass" aria-labelledby="flags-title" style="margin-bottom:1rem">
+  <div class="card-head">
+    <h3 id="flags-title"><i data-lucide="sliders-horizontal"></i> ML Feature Flags &amp; Safeguards</h3>
+    <span class="pill pill-muted">Default: OFF</span>
+  </div>
+  <form method="post" action="{{ url_for('admin.ml_update_flags') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field-row">
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" name="ml_enrollment_enabled" value="1" {{ 'checked' if flags.ml_enrollment_enabled == '1' }}>
+          <span><strong>Module A:</strong> Use ML enrolment forecast in Generate Timetable</span>
+        </label>
+        <div class="hint">Never lowers headcount below confirmed registrations; applies safety buffer.</div>
+      </div>
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" name="ml_teacher_pref_enabled" value="1" {{ 'checked' if flags.ml_teacher_pref_enabled == '1' }}>
+          <span><strong>Module C:</strong> Use ML faculty slot preferences (soft penalty only)</span>
+        </label>
+        <div class="hint">Never overrides hard teacher availability, clash, or max weekly hour rules.</div>
+      </div>
+    </div>
+    <div class="field-row" style="margin-top:.5rem">
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" name="ml_student_risk_enabled" value="1" {{ 'checked' if flags.ml_student_risk_enabled == '1' }}>
+          <span><strong>Module B:</strong> Show OULAD aggregate engagement risk analytics</span>
+        </label>
+        <div class="hint">Aggregate academic-support analytics only; never linked to physical attendance or punishment.</div>
+      </div>
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" name="ml_attendance_enabled" value="1" {{ 'checked' if flags.ml_attendance_enabled == '1' }}>
+          <span><strong>Module D:</strong> Show verified attendance room-utilisation analytics</span>
+        </label>
+        <div class="hint">Analytics only; NEVER reduces room capacity below confirmed enrolled students.</div>
+      </div>
+    </div>
+    <div class="field-row" style="margin-top:.5rem; align-items:flex-end">
+      <div class="field" style="max-width:260px">
+        <label for="ml_enrollment_buffer_pct">Default enrolment safety buffer (%)</label>
+        <input id="ml_enrollment_buffer_pct" name="ml_enrollment_buffer_pct" type="number" min="0" max="50"
+               value="{{ flags.ml_enrollment_buffer_pct }}">
+      </div>
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" name="ml_demo_mode_enabled" value="1" {{ 'checked' if flags.ml_demo_mode_enabled == '1' }}>
+          <span><strong>Separate DEMO Preview Mode:</strong> Enable Demo Timetable Preview using <code>ml/artifacts/demo/</code> (never affects official timetables)</span>
+        </label>
+      </div>
+      <div class="field" style="max-width:200px">
+        <button class="btn btn-primary btn-sm" type="submit"><i data-lucide="save"></i> Save ML settings</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+{# 4 Model Readiness & Performance Cards #}
+<h3 style="margin:1.25rem 0 .6rem">Model Readiness &amp; Evaluation Status</h3>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:1rem; margin-bottom:1.25rem">
+  {% for mkey in model_keys %}
+    {% set card = report.models[mkey] %}
+    {% set status_pill = 'pill-ok' if card.status in ('READY_TO_TRAIN', 'TRAINED', 'TRAINED_REAL') else ('pill-danger' if card.status in ('RETRAINING_REQUIRED', 'STALE_DATA', 'INVALID_FILE') else ('pill-warn' if card.status in ('READY_WITH_WARNINGS', 'NEEDS_COLUMN_MAPPING') else 'pill-muted')) %}
+    {% set prov_label = card.data_provenance if card.data_provenance != 'none' else 'NO_DATA' %}
+    {% set prov_pill = 'pill-ok' if card.data_provenance == 'INSTITUTIONAL_REAL' else ('pill-warn' if card.data_provenance in ('SYNTHETIC_DATA', 'PUBLIC_OULAD') else 'pill-muted') %}
+    <article class="card glass" style="display:flex; flex-direction:column; justify-content:space-between; gap:.6rem">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem">
+          <div>
+            <span class="muted" style="font-size:.78rem; text-transform:uppercase; letter-spacing:.04em">{{ card.module }} · {{ card.task_type }}</span>
+            <h4 style="margin:.15rem 0">{{ card.title }}</h4>
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:.25rem">
+            <span class="pill {{ status_pill }}">{{ card.status }}</span>
+            <span class="pill {{ prov_pill }}" style="font-size:.72rem">{{ prov_label }}</span>
+          </div>
+        </div>
+
+        {% if card.is_stale or card.status == 'RETRAINING_REQUIRED' %}
+          <div class="banner" role="alert" style="margin:.45rem 0">
+            <i data-lucide="triangle-alert"></i>
+            <p style="margin:0; font-size:.82rem"><strong>RETRAINING_REQUIRED:</strong> Dataset content, mapping, or feature config changed since training. Outdated artifact is blocked from inference (preserved for rollback).</p>
+          </div>
+        {% endif %}
+
+        <p class="muted" style="font-size:.88rem; margin:.35rem 0 .6rem">{{ card.description }}</p>
+
+        <div style="display:flex; flex-wrap:wrap; gap:.35rem; margin-bottom:.55rem; font-size:.8rem">
+          <span class="pill pill-muted">Code: {{ card.code_status }}</span>
+          <span class="pill pill-muted">Training: {{ card.training_status }}</span>
+          <span class="pill pill-muted">Rows: {{ '{:,}'.format(card.row_count) }}</span>
+          <span class="pill pill-muted">Prod Eligible: {{ 'YES' if card.production_eligible else 'NO' }}</span>
+        </div>
+
+        <div class="muted" style="font-size:.79rem; margin-bottom:.5rem">
+          {% if card.dataset_files %}<div><strong>Dataset:</strong> <code>{{ card.dataset_files[:2]|join(', ') }}{% if card.dataset_files|length > 2 %} (+{{ card.dataset_files|length - 2 }} more){% endif %}</code></div>{% endif %}
+          {% if card.term_coverage %}<div><strong>Term coverage:</strong> {{ card.term_coverage }}</div>{% endif %}
+          {% if card.date_range %}<div><strong>Date range:</strong> {{ card.date_range }}</div>{% endif %}
+          {% if card.class_counts %}<div><strong>Class balance:</strong> {{ card.class_counts }}</div>{% endif %}
+        </div>
+
+        {% if card.artifact and card.artifact.metrics %}
+          <div style="background:rgba(218,68,83,.04); border:1px solid rgba(218,68,83,.16); border-radius:10px; padding:.6rem .75rem; margin-bottom:.55rem; font-size:.84rem">
+            <div><strong>Algorithm:</strong> {{ card.artifact.selected_algorithm }} <span class="muted">· Trained {{ card.artifact.created_at }}</span></div>
+            <div style="display:flex; flex-wrap:wrap; gap:.65rem; margin-top:.35rem">
+              {% for mk, mv in card.artifact.metrics.items() %}
+                {% if mv is number %}
+                  <span>{{ mk }}: <b>{{ '%.4f'|format(mv) }}</b></span>
+                {% endif %}
+              {% endfor %}
+            </div>
+            <div class="muted" style="font-size:.78rem; margin-top:.25rem">
+              Version {{ card.artifact.model_version }}
+              {% if card.artifact.cv_report %} · CV: {{ card.artifact.cv_report.strategy }}{% endif %}
+            </div>
+
+            {# Genuine Confusion Matrix (Classification) #}
+            {% if card.artifact.metrics.confusion_matrix %}
+              {% set cm = card.artifact.metrics.confusion_matrix %}
+              <div style="margin-top:.55rem">
+                <strong style="font-size:.8rem">Confusion Matrix (Held-Out Test)</strong>
+                <table class="table" style="margin-top:.25rem; font-size:.78rem">
+                  <thead><tr><th></th><th>Pred 0</th><th>Pred 1</th></tr></thead>
+                  <tbody>
+                    <tr><td><b>Actual 0</b></td><td>{{ cm[0][0] }}</td><td>{{ cm[0][1] }}</td></tr>
+                    <tr><td><b>Actual 1</b></td><td>{{ cm[1][0] }}</td><td>{{ cm[1][1] }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            {% endif %}
+
+            {# Genuine Feature Importance #}
+            {% if card.artifact.feature_importance %}
+              <div style="margin-top:.55rem">
+                <strong style="font-size:.8rem">Top Feature Importance</strong>
+                <div style="margin-top:.25rem; display:flex; flex-direction:column; gap:.22rem">
+                  {% for fi in card.artifact.feature_importance[:6] %}
+                    <div style="display:flex; align-items:center; gap:.45rem; font-size:.78rem">
+                      <span style="min-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="{{ fi.feature }}">{{ fi.feature }}</span>
+                      <div style="flex:1; height:7px; background:rgba(34,34,38,.08); border-radius:4px; overflow:hidden">
+                        <div style="width:{{ (fi.importance * 100)|round(1) }}%; height:100%; background:#DA4453"></div>
+                      </div>
+                      <span class="muted">{{ (fi.importance * 100)|round(1) }}%</span>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+
+            {# Genuine Saved Evaluation Charts (Regression & Classification) #}
+            {% if card.artifact.plots %}
+              <details style="margin-top:.55rem">
+                <summary style="cursor:pointer; font-size:.8rem; font-weight:600">View evaluation charts ({{ card.artifact.plots|length }})</summary>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:.5rem; margin-top:.45rem">
+                  {% for pname, ppath in card.artifact.plots.items() %}
+                    {% set fname = ppath.replace('\\', '/').split('/')[-1] %}
+                    <img src="{{ url_for('admin.ml_artifact_plot', model_key=mkey, plot_name=fname, mode=active_mode) }}"
+                         alt="{{ card.title }} {{ pname }}"
+                         style="width:100%; border-radius:8px; border:1px solid rgba(34,34,38,.1)">
+                  {% endfor %}
+                </div>
+              </details>
+            {% endif %}
+          </div>
+        {% else %}
+          <div style="background:rgba(34,34,38,.025); border:1px dashed rgba(34,34,38,.18); border-radius:10px; padding:.5rem .7rem; margin-bottom:.5rem; font-size:.84rem">
+            <strong>Not trained yet.</strong> No trained artifact exists in <code>ml/artifacts/{{ mkey }}/</code>. No placeholder metrics or fake charts are shown.
+          </div>
+        {% endif %}
+
+        {% if card.alerts or card.warnings %}
+          <div style="font-size:.84rem">
+            <strong>Actionable Next Steps:</strong>
+            <ul style="margin:.25rem 0 0 1.1rem; padding:0">
+              {% for al in (card.alerts + card.warnings)[:4] %}
+                <li style="margin-bottom:.2rem">{{ al }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </div>
+
+      <div style="border-top:1px solid rgba(34,34,38,.08); padding-top:.55rem; margin-top:.35rem">
+        {% if not card.production_eligible and card.production_requirements %}
+          <div class="muted" style="font-size:.76rem; margin-bottom:.35rem">
+            <strong>Required for production:</strong> {{ card.production_requirements }}
+          </div>
+        {% endif %}
+        <div style="font-size:.78rem; margin-bottom:.4rem">
+          <span class="muted">Local CLI command:</span>
+          <code style="display:inline-block; margin-top:.15rem">python -m ml.cli train --model {{ mkey }}</code>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:.4rem">
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_datasets') }}">Upload Data</a>
+          {% if card.template %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_download_template', filename=card.template) }}">Blank CSV Template</a>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+  {% endfor %}
+</div>
+
+{% if run_log %}
+<section class="card glass" style="margin-bottom:1rem">
+  <h3><i data-lucide="terminal"></i> Last Local Training Run Log ({{ run_log.mode|upper }})</h3>
+  <p class="muted" style="margin:.25rem 0">
+    Started {{ run_log.started_at }} · Finished {{ run_log.finished_at }} ·
+    Trained: <b>{{ run_log.trained|join(', ') if run_log.trained else 'None' }}</b>
+    {% if run_log.skipped %} · Skipped: {{ run_log.skipped|length }}{% endif %}
+    {% if run_log.failed %} · Failed: {{ run_log.failed|length }}{% endif %}
+  </p>
+</section>
+{% endif %}
+
+{# Uploaded Dataset Validation Summary #}
+<section class="card glass" aria-labelledby="ds-status-title" style="margin-bottom:1rem">
+  <div class="card-head">
+    <h3 id="ds-status-title"><i data-lucide="database"></i> Dataset Upload &amp; Validation Status</h3>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_datasets') }}">Open ML Data Center</a>
+  </div>
+  {% if batches %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Batch</th><th>Task(s)</th><th>Files</th><th>Validation Status</th><th>Uploaded</th><th></th></tr></thead>
+        <tbody>
+          {% for b in batches %}
+            <tr>
+              <td><b>{{ b.title }}</b></td>
+              <td><span class="pill pill-muted">{{ b.intended_tasks }}</span></td>
+              <td>{{ b.files|length }}</td>
+              <td><span class="pill {{ 'pill-ok' if b.status == 'VALIDATED' else 'pill-warn' }}">{{ b.status }}</span></td>
+              <td class="muted">{{ b.created_at.strftime('%d %b %Y %H:%M') }}</td>
+              <td><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.ml_batch_wizard', batch_uid=b.batch_uid) }}">Inspect</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="margin:0">No institutional datasets uploaded via the web portal yet. OULAD public dataset status is shown in Module B above.</p>
+  {% endif %}
+</section>
+
+{# Module B: OULAD Aggregate Student Engagement Risk Panel #}
+<section class="card glass" aria-labelledby="risk-title" style="margin-bottom:1rem">
+  <div class="card-head">
+    <h3 id="risk-title"><i data-lucide="heart-handshake"></i> Module B: Student Engagement &amp; Support Risk Analytics (OULAD)</h3>
+    <span class="pill {{ 'pill-ok' if risk_analytics.available else 'pill-muted' }}">
+      {{ 'Trained (' ~ risk_analytics.model_version ~ ')' if risk_analytics.available else 'Not trained yet' }}
+    </span>
+  </div>
+  {% if risk_analytics.available and risk_analytics.groups %}
+    <p class="muted">
+      Early-window withdrawal risk (first {{ risk_analytics.cutoff_days }} days of VLE engagement &amp; early assessments; no future leakage).
+      {{ risk_analytics.disclaimer }}
+    </p>
+    {% if risk_analytics.recommendations %}
+      <ul style="margin:.35rem 0 .85rem 1.2rem; font-size:.88rem">
+        {% for rec in risk_analytics.recommendations %}<li>{{ rec }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Module</th><th>Presentation</th><th>Students</th><th>High Risk</th><th>High Risk %</th><th>Mean Risk</th></tr></thead>
+        <tbody>
+          {% for row in risk_analytics.groups[:12] %}
+            <tr>
+              <td><b>{{ row.code_module }}</b></td>
+              <td>{{ row.code_presentation }}</td>
+              <td>{{ row.students }}</td>
+              <td>{{ row.high_risk_count }}</td>
+              <td>{{ row.high_risk_pct }}%</td>
+              <td>{{ (row.mean_risk_score * 100)|round(1) }}%</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">{{ risk_analytics.disclaimer }}</p>
+    <p class="muted" style="font-size:.86rem">
+      When you are ready to train locally on the OULAD dataset in <code>datasets/raw/oulad/</code>, run:
+      <code>python -m ml.cli train --model student-risk --cutoff-days 30</code>
+    </p>
+  {% endif %}
+</section>
+
+{# Module A & D Live Preview Summary #}
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:1rem">
+  <section class="card glass">
+    <h3><i data-lucide="users"></i> Module A: Enrolment Capacity Preview</h3>
+    <p class="muted" style="font-size:.86rem">
+      Mode: <strong>{{ 'ML Forecast + Safety Buffer' if enr_preview.ml_used else 'Deterministic Confirmed Registrations' }}</strong>
+      {% if enr_preview.fallback_reason %} — {{ enr_preview.fallback_reason }}{% endif %}
+    </p>
+    {% if enr_preview['items'] %}
+      <div class="table-wrap" style="max-height:240px; overflow-y:auto">
+        <table class="table">
+          <thead><tr><th>Course</th><th>Section</th><th>Confirmed</th><th>Planned</th><th>Source</th></tr></thead>
+          <tbody>
+            {% for item in enr_preview['items'][:12] %}
+              <tr>
+                <td><b>{{ item.course_code }}</b></td>
+                <td>{{ item.section_label }}</td>
+                <td>{{ item.confirmed }}</td>
+                <td><b>{{ item.planned_students }}</b></td>
+                <td><span class="pill pill-muted">{{ item.source }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No course-section scheduling requirements in database yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card glass">
+    <h3><i data-lucide="bar-chart-3"></i> Module D: Verified Attendance Utilisation</h3>
+    <p class="muted" style="font-size:.86rem">
+      Mode: <strong>{{ 'ML Verified Attendance Analytics' if att_preview.ml_used else 'Baseline Capacity Guard' }}</strong>
+      {% if att_preview.fallback_reason %} — {{ att_preview.fallback_reason }}{% endif %}
+    </p>
+    <p class="muted" style="font-size:.82rem">
+      Hard safety invariant: <code>required_room_capacity &gt;= enrolled_count</code> is always enforced.
+    </p>
+    {% if att_preview['items'] %}
+      <div class="table-wrap" style="max-height:240px; overflow-y:auto">
+        <table class="table">
+          <thead><tr><th>Course</th><th>Enrolled</th><th>Predicted Present</th><th>Min Room Seats</th></tr></thead>
+          <tbody>
+            {% for item in att_preview['items'][:10] %}
+              <tr>
+                <td><b>{{ item.course_code }}</b> <span class="muted">{{ item.section_label }}</span></td>
+                <td>{{ item.enrolled_count }}</td>
+                <td>{{ item.predicted_present if item.predicted_present is not none else '—' }}</td>
+                <td><b>{{ item.required_room_capacity }}</b></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
