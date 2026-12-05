@@ -1,0 +1,229 @@
+{
+  "model_key": "student-risk",
+  "mode": "default",
+  "model_version": "student-risk-v20261204193103",
+  "title": "Student Engagement & Withdrawal Risk (OULAD)",
+  "task_type": "classification",
+  "target": "is_withdrawn",
+  "selected_algorithm": "LogisticRegression",
+  "selected_params": {
+    "model__C": 4.0
+  },
+  "baseline_algorithm": "DummyClassifier",
+  "candidate_leaderboard": [
+    {
+      "algorithm": "LogisticRegression",
+      "cv_score": 0.5867,
+      "best_params": {
+        "model__C": 4.0
+      }
+    },
+    {
+      "algorithm": "RandomForestClassifier",
+      "cv_score": 0.581,
+      "best_params": {
+        "model__max_depth": 16,
+        "model__min_samples_leaf": 5,
+        "model__n_estimators": 200
+      }
+    },
+    {
+      "algorithm": "HistGradientBoostingClassifier",
+      "cv_score": 0.5338,
+      "best_params": {
+        "model__learning_rate": 0.05,
+        "model__max_depth": 4,
+        "model__max_iter": 200
+      }
+    }
+  ],
+  "feature_names": [
+    "num_of_prev_attempts",
+    "studied_credits",
+    "date_registration",
+    "module_presentation_length",
+    "pre_course_clicks",
+    "early_total_clicks",
+    "early_active_days",
+    "early_unique_sites",
+    "early_mean_clicks_per_event",
+    "early_max_day_seen",
+    "early_assessments_submitted",
+    "early_mean_assessment_score",
+    "has_early_vle_activity",
+    "code_module",
+    "code_presentation"
+  ],
+  "numeric_features": [
+    "num_of_prev_attempts",
+    "studied_credits",
+    "date_registration",
+    "module_presentation_length",
+    "pre_course_clicks",
+    "early_total_clicks",
+    "early_active_days",
+    "early_unique_sites",
+    "early_mean_clicks_per_event",
+    "early_max_day_seen",
+    "early_assessments_submitted",
+    "early_mean_assessment_score",
+    "has_early_vle_activity"
+  ],
+  "categorical_features": [
+    "code_module",
+    "code_presentation"
+  ],
+  "dropped_features": [],
+  "excluded_sensitive_features": [],
+  "feature_importance": [
+    {
+      "feature": "code_module_GGG",
+      "importance": 0.2355
+    },
+    {
+      "feature": "code_module_CCC",
+      "importance": 0.104
+    },
+    {
+      "feature": "code_module_DDD",
+      "importance": 0.0851
+    },
+    {
+      "feature": "missingindicator_early_mean_assessment_score",
+      "importance": 0.0768
+    },
+    {
+      "feature": "missingindicator_early_max_day_seen",
+      "importance": 0.0528
+    },
+    {
+      "feature": "code_module_FFF",
+      "importance": 0.0526
+    },
+    {
+      "feature": "has_early_vle_activity",
+      "importance": 0.0445
+    },
+    {
+      "feature": "early_assessments_submitted",
+      "importance": 0.0425
+    },
+    {
+      "feature": "studied_credits",
+      "importance": 0.036
+    },
+    {
+      "feature": "code_presentation_2013B",
+      "importance": 0.03
+    },
+    {
+      "feature": "early_active_days",
+      "importance": 0.0268
+    },
+    {
+      "feature": "early_unique_sites",
+      "importance": 0.0245
+    }
+  ],
+  "cv_report": {
+    "usable": true,
+    "strategy": "StratifiedKFold",
+    "n_splits": 5,
+    "min_class_count": 6330,
+    "class_counts": {
+      "0": 15003,
+      "1": 6330
+    },
+    "cv_notes": "Stratified 5-fold CV (minority class has 6330 samples)."
+  },
+  "granularity": null,
+  "source_type": "PUBLIC_OULAD",
+  "data_provenance": "PUBLIC_OULAD",
+  "synthetic_only": false,
+  "external_domain_validation_required": true,
+  "production_eligible": false,
+  "dataset_files": [
+    "datasets/raw/oulad/assessments.csv",
+    "datasets/raw/oulad/courses.csv",
+    "datasets/raw/oulad/studentAssessment.csv",
+    "datasets/raw/oulad/studentInfo.csv",
+    "datasets/raw/oulad/studentRegistration.csv",
+    "datasets/raw/oulad/studentVle.csv",
+    "datasets/raw/oulad/vle.csv"
+  ],
+  "term_coverage": "2013B to 2014J (4 presentations)",
+  "date_range": null,
+  "class_counts": {
+    "withdrawn": 10156,
+    "not_withdrawn": 22437
+  },
+  "trained_teacher_refs": null,
+  "source_attribution": "Open University Learning Analytics Dataset (OULAD), CC BY 4.0",
+  "dataset_rows": 32593,
+  "train_rows": 21333,
+  "test_rows": 11260,
+  "training_cutoff_days": 14,
+  "split_info": {
+    "method": "chronological_presentation_holdout",
+    "train_period": "2013B, 2013J, 2014B",
+    "test_period": "2014J"
+  },
+  "metrics": {
+    "precision": 0.6114,
+    "recall": 0.6234,
+    "f1": 0.6173,
+    "confusion_matrix": [
+      [
+        5918,
+        1516
+      ],
+      [
+        1441,
+        2385
+      ]
+    ],
+    "positive_rate": 0.3398,
+    "test_rows": 11260,
+    "roc_auc": 0.7781,
+    "pr_auc": 0.6957,
+    "brier_score": 0.1863
+  },
+  "baseline_metrics": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "confusion_matrix": [
+      [
+        7434,
+        0
+      ],
+      [
+        3826,
+        0
+      ]
+    ],
+    "positive_rate": 0.3398,
+    "test_rows": 11260,
+    "roc_auc": 0.5,
+    "pr_auc": 0.3398,
+    "brier_score": 0.3398
+  },
+  "beats_baseline": true,
+  "training_status": "TRAINED",
+  "reliability_status": "VALIDATED",
+  "warnings": [
+    "Source: PUBLIC_OULAD (Open University Learning Analytics Dataset, CC BY 4.0). External public research dataset \u2014 validate locally before institutional production decisions."
+  ],
+  "plots": {
+    "confusion_matrix": "E:\\MINI PROJECT\\university_timetabler\\ml\\artifacts\\student-risk\\confusion_matrix.png",
+    "roc_pr_curves": "E:\\MINI PROJECT\\university_timetabler\\ml\\artifacts\\student-risk\\roc_pr_curves.png"
+  },
+  "random_seed": 42,
+  "preprocessing_version": "2.1.0",
+  "data_fingerprint": "04ece3c1b348ed4b549308d1ddb8aa55f672467f50aa1b80dd5207cd2fc94cdd",
+  "python_version": "3.13.7",
+  "sklearn_version": "1.9.1",
+  "pandas_version": "3.1.2",
+  "created_at": "2026-12-04T19:31:03+00:00",
+  "artifact_file": "model.joblib"
+}

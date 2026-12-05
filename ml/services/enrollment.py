@@ -19,6 +19,7 @@ Mandatory safety invariants:
    to confirmed student counts with an explicit status (`INSUFFICIENT_DATA` /
    `RETRAINING_REQUIRED` / disabled).
 """
+import gc
 import math
 from collections import defaultdict
 from pathlib import Path
@@ -281,6 +282,9 @@ def preview_enrollment_forecasts(
         except Exception as exc:
             ml_used = False
             err = f"Enrolment inference failed safely ({type(exc).__name__}); using confirmed enrolment fallback."
+        finally:
+            del estimator
+            gc.collect()
 
     items: List[Dict] = []
     planned_map: Dict[Tuple[int, int], int] = {}

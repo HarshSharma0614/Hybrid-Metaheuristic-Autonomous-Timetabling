@@ -90,6 +90,7 @@ def login():
                 return redirect(url_for(dashboard_endpoint(user)))
 
     status = 401 if error and error.startswith("Incorrect") else (429 if error and "locked" in error else 200)
+    needs_admin_setup = (User.query.filter_by(role="admin").count() == 0)
     return render_template(
         "login.html",
         error=error,
@@ -97,7 +98,46 @@ def login():
         selected_role=selected_role,
         next_url=next_url,
         allow_registration=current_app.config["ALLOW_REGISTRATION"],
+        needs_admin_setup=needs_admin_setup,
     ), status
+
+
+@auth_bp.route("/setup-admin", methods=["GET", "POST"])
+def setup_admin():
+    """One-time first-admin setup flow when zero admin accounts exist (never hardcoded passwords)."""
+    if User.query.filter_by(role="admin").count() > 0:
+        abort(404)
+
+    errors = {}
+    form = {"name": "", "email": ""}
+    if request.method == "POST":
+        form["name"] = (request.form.get("name") or "").strip()
+        form["email"] = normalize_email(request.form.get("email"))
+        pwd = request.form.get("password", "")
+        pwd2 = request.form.get("confirm_password", "")
+
+        if len(form["name"]) < 2:
+            errors["name"] = "Enter the administrator's full name."
+        if not is_valid_email(form["email"]):
+            errors["email"] = "Enter a valid email address."
+        elif User.query.filter_by(email=form["email"]).first():
+            errors["email"] = "That email address is already registered."
+        probs = password_problems(pwd)
+        if probs:
+            errors["password"] = " ".join(probs)
+        if pwd != pwd2:
+            errors["confirm_password"] = "Passwords do not match."
+
+        if not errors:
+            admin = User(name=form["name"], email=form["email"], role="admin", must_change_password=False)
+            admin.set_password(pwd)
+            db.session.add(admin)
+            db.session.commit()
+            login_user(admin)
+            flash("First administrator account created.", "success")
+            return redirect(url_for("admin.dashboard"))
+
+    return render_template("setup_admin.html", form=form, errors=errors), (400 if errors else 200)
 
 
 @auth_bp.route("/logout", methods=["POST"])

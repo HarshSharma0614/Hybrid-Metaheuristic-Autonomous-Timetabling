@@ -1,0 +1,183 @@
+{
+  "model_key": "enrollment",
+  "mode": "default",
+  "model_version": "enrollment-v20261204193153",
+  "title": "Course / Section Enrolment Demand Forecast",
+  "task_type": "regression",
+  "target": "actual_enrolled",
+  "selected_algorithm": "Ridge",
+  "selected_params": {
+    "model__alpha": 0.5
+  },
+  "baseline_algorithm": "DummyRegressor",
+  "candidate_leaderboard": [
+    {
+      "algorithm": "Ridge",
+      "cv_score": -3.0554,
+      "best_params": {
+        "model__alpha": 0.5
+      }
+    },
+    {
+      "algorithm": "RandomForestRegressor",
+      "cv_score": -3.549,
+      "best_params": {
+        "model__max_depth": 12,
+        "model__min_samples_leaf": 2,
+        "model__n_estimators": 180
+      }
+    },
+    {
+      "algorithm": "HistGradientBoostingRegressor",
+      "cv_score": -3.4694,
+      "best_params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 6,
+        "model__max_iter": 180
+      }
+    }
+  ],
+  "feature_names": [
+    "semester",
+    "eligible_students",
+    "repeaters",
+    "previous_offering_enrolled",
+    "previous_year_enrolled",
+    "term",
+    "department_code",
+    "program_code",
+    "course_code",
+    "section_code",
+    "course_type"
+  ],
+  "numeric_features": [
+    "semester",
+    "eligible_students",
+    "repeaters",
+    "previous_offering_enrolled",
+    "previous_year_enrolled"
+  ],
+  "categorical_features": [
+    "term",
+    "department_code",
+    "program_code",
+    "course_code",
+    "section_code",
+    "course_type"
+  ],
+  "dropped_features": [],
+  "excluded_sensitive_features": [],
+  "feature_importance": [
+    {
+      "feature": "eligible_students",
+      "importance": 0.0288
+    },
+    {
+      "feature": "section_code_ECE141-A",
+      "importance": 0.0225
+    },
+    {
+      "feature": "section_code_ME122-C",
+      "importance": 0.0218
+    },
+    {
+      "feature": "section_code_ME122-B",
+      "importance": 0.0217
+    },
+    {
+      "feature": "section_code_CSE130-B",
+      "importance": 0.02
+    },
+    {
+      "feature": "section_code_EE145-A",
+      "importance": 0.0195
+    },
+    {
+      "feature": "section_code_IT114-B",
+      "importance": 0.0193
+    },
+    {
+      "feature": "section_code_IT124-C",
+      "importance": 0.0191
+    },
+    {
+      "feature": "section_code_EE155-B",
+      "importance": 0.019
+    },
+    {
+      "feature": "section_code_CE153-A",
+      "importance": 0.0189
+    },
+    {
+      "feature": "section_code_IT154-A",
+      "importance": 0.0182
+    },
+    {
+      "feature": "section_code_CE143-A",
+      "importance": 0.0174
+    }
+  ],
+  "cv_report": {
+    "usable": true,
+    "strategy": "KFold",
+    "n_splits": 5,
+    "min_class_count": null,
+    "class_counts": null,
+    "cv_notes": "Standard 5-fold KFold regression CV."
+  },
+  "granularity": "section",
+  "source_type": "SYNTHETIC_DATA",
+  "data_provenance": "SYNTHETIC_DATA",
+  "synthetic_only": true,
+  "external_domain_validation_required": false,
+  "production_eligible": false,
+  "dataset_files": [
+    "datasets/synthetic/enrollment_history_synthetic.csv"
+  ],
+  "term_coverage": "2023-24 Even to 2025-26 Odd (6 terms)",
+  "date_range": null,
+  "class_counts": null,
+  "trained_teacher_refs": null,
+  "source_attribution": "SYNTHETIC_DATA",
+  "dataset_rows": 540,
+  "train_rows": 450,
+  "test_rows": 90,
+  "training_cutoff_days": null,
+  "split_info": {
+    "method": "chronological_term_holdout",
+    "train_period": "2023-24 Even, 2023-24 Odd, 2024-25 Even, 2024-25 Odd, 2025-26 Even",
+    "test_period": "2025-26 Odd"
+  },
+  "metrics": {
+    "mae": 3.3082,
+    "rmse": 3.9551,
+    "r2": 0.9038,
+    "test_rows": 90
+  },
+  "baseline_metrics": {
+    "mae": 11.3667,
+    "rmse": 13.2418,
+    "r2": -0.0782,
+    "test_rows": 90,
+    "previous_offering_baseline_mae": 4.5444,
+    "previous_offering_baseline_rmse": 5.4904
+  },
+  "beats_baseline": true,
+  "training_status": "TRAINED",
+  "reliability_status": "VALIDATED",
+  "warnings": [
+    "Source: SYNTHETIC_DATA (supplied synthetic dataset under datasets/synthetic/). Eligible for full local training and workflow integration; replace with real institutional data for official production use."
+  ],
+  "plots": {
+    "actual_vs_predicted": "E:\\MINI PROJECT\\university_timetabler\\ml\\artifacts\\enrollment\\actual_vs_predicted.png",
+    "residuals": "E:\\MINI PROJECT\\university_timetabler\\ml\\artifacts\\enrollment\\residuals.png"
+  },
+  "random_seed": 42,
+  "preprocessing_version": "2.1.0",
+  "data_fingerprint": "df52f532f4ca3cadf62893b017313c801fb652006fc8b67e1dd45a7d61760d1e",
+  "python_version": "3.13.7",
+  "sklearn_version": "1.9.1",
+  "pandas_version": "3.1.2",
+  "created_at": "2026-12-04T19:31:53+00:00",
+  "artifact_file": "model.joblib"
+}

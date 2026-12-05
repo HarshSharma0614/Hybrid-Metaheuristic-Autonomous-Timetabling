@@ -22,6 +22,10 @@ ml/artifacts/*
 !ml/artifacts/.gitkeep
 *.joblib
 *.pkl
+# Narrowly allow only the verified, approved Render Free inference artifacts
+!deployment/ml_artifacts/
+!deployment/ml_artifacts/**
+!deployment/ml_artifacts/**/*.joblib
 *.zip
 *.tar.gz
 Updates Needed/

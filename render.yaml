@@ -2,17 +2,13 @@ services:
   - type: web
     name: university-timetabler
     runtime: python
-    plan: starter
+    plan: free
     region: singapore
     branch: main
     autoDeployTrigger: commit
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app
-    healthCheckPath: /health
-    disk:
-      name: timetabler-data
-      mountPath: /var/data
-      sizeGB: 2
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120
+    healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.7
@@ -21,42 +17,38 @@ services:
       - key: FLASK_DEBUG
         value: "0"
       - key: SECRET_KEY
-        sync: false
-      - key: PERSISTENT_DATA_DIR
-        value: /var/data
-      - key: RENDER_DISK_PATH
-        value: /var/data
-      - key: SQLITE_DB_PATH
-        value: /var/data/database.db
-      - key: DATABASE_URL
-        value: sqlite:////var/data/database.db
-      - key: ML_ARTIFACTS_DIR
-        value: /var/data/ml/artifacts
-      - key: UPLOAD_FOLDER
-        value: /var/data/uploads
-      - key: ML_PRIVATE_UPLOADS_DIR
-        value: /var/data/uploads/ml_datasets
-      - key: ML_MANIFESTS_DIR
-        value: /var/data/uploads/manifests
-      - key: REPORTS_DIR
-        value: /var/data/reports
-      - key: EXPORT_FOLDER
-        value: /var/data/reports
+        generateValue: true
+      - key: DEMO_MODE
+        value: "1"
+      - key: ML_DEMO_MODE_ENABLED
+        value: "1"
+      - key: DEMO_AUTO_BOOTSTRAP
+        value: "1"
+      - key: DISABLE_SMTP
+        value: "1"
+      - key: ALLOW_REGISTRATION
+        value: "0"
+      - key: OFFICIAL_ML_REQUIRE_INSTITUTIONAL_REAL
+        value: "1"
       - key: SESSION_COOKIE_SECURE
         value: "1"
       - key: TRUST_PROXY_HEADERS
         value: "1"
-      - key: OFFICIAL_ML_REQUIRE_INSTITUTIONAL_REAL
-        value: "1"
-      - key: ALLOW_REGISTRATION
-        value: "0"
       - key: APP_TIMEZONE
         value: Asia/Kolkata
-      - key: WEB_CONCURRENCY
+      - key: SQLITE_DB_PATH
+        value: /tmp/university_timetabler_demo.db
+      - key: EPHEMERAL_DATA_DIR
+        value: /tmp/university_timetabler_demo
+      - key: ML_ARTIFACTS_DIR
+        value: deployment/ml_artifacts
+      - key: SOLVER_WORKERS
         value: "1"
-      - key: GUNICORN_THREADS
-        value: "4"
-      - key: GUNICORN_TIMEOUT
-        value: "180"
+      - key: SOLVER_MAX_TIME_LIMIT
+        value: "45"
+      - key: DEMO_ADMIN_EMAIL
+        sync: false
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
       - key: GEMINI_API_KEY
         sync: false

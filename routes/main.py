@@ -31,13 +31,19 @@ def health():
         1 for key in MODEL_KEYS
         if (art_dir / key / "metadata.json").exists() and (art_dir / key / "model.joblib").exists()
     )
+    storage_mode = (
+        "ephemeral"
+        if current_app.config.get("DEMO_MODE") and not current_app.config.get("PERSISTENT_DATA_DIR")
+        else ("persistent" if current_app.config.get("PERSISTENT_DATA_DIR") else "local")
+    )
     payload = {
         "status": "ok" if db_ok else "degraded",
         "database": "ok" if db_ok else "error",
         "database_backend": "sqlite",
+        "demo_mode": bool(current_app.config.get("DEMO_MODE", False)),
         "ml_artifacts_present": artifacts_present,
         "ml_models_total": len(MODEL_KEYS),
-        "storage": "persistent" if current_app.config.get("PERSISTENT_DATA_DIR") else "local",
+        "storage": storage_mode,
     }
     return jsonify(payload), (200 if db_ok else 503)
 

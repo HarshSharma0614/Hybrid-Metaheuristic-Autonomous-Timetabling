@@ -15,7 +15,10 @@ from email.message import EmailMessage
 
 def send_email(app, to_addr, subject, body):
     """Send one plain-text email. Returns True on success, False if email
-    is not configured or the send failed (both are logged, never raised)."""
+    is disabled/unconfigured or the send failed (both are logged, never raised)."""
+    if app.config.get("DISABLE_SMTP"):
+        app.logger.info("mailer: outbound SMTP disabled in this hosting mode (skipping email to %s)", to_addr)
+        return False
     if not app.config.get("MAIL_SERVER"):
         app.logger.info("mailer: MAIL_SERVER not configured, skipping email to %s", to_addr)
         return False

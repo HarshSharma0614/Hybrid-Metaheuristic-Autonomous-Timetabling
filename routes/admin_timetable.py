@@ -55,6 +55,7 @@ def _safe_artifact_status(model_key, require_institutional_real=True, artifacts_
             artifacts_dir=artifacts_dir,
             allow_demo=not require_institutional_real,
             require_institutional_real=require_institutional_real,
+            metadata_only=True,
         )
         meta = meta or {}
         return {

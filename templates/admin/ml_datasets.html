@@ -14,6 +14,12 @@
 {# Upload Form #}
 <section class="card glass" aria-labelledby="upload-title" style="margin-bottom:1.25rem">
   <h3 id="upload-title"><i data-lucide="upload-cloud"></i> Step 1: Upload Institutional Dataset Files</h3>
+  {% if demo_mode %}
+    <div class="banner" role="alert" style="margin-bottom:.85rem">
+      <i data-lucide="triangle-alert"></i>
+      <p style="margin:0"><strong>Temporary Demo Uploads Only:</strong> Files uploaded here are stored under temporary <code>/tmp</code> storage and will be erased when the Free service sleeps or restarts. Keep uploads small (max {{ max_file_mb }} MB) and never upload real student/staff personal data.</p>
+    </div>
+  {% endif %}
   <form method="post" action="{{ url_for('admin.ml_datasets_upload') }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="field-row">

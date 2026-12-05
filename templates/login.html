@@ -44,7 +44,12 @@
       <button class="btn btn-primary btn-block" type="submit">Sign in</button>
     </form>
 
-    {% if allow_registration %}
+    {% if demo_mode %}
+      <p class="auth-foot" style="color:var(--warning); font-weight:600">Free Demo Hosting — data may reset when the service sleeps or restarts.</p>
+    {% endif %}
+    {% if needs_admin_setup %}
+      <p class="auth-foot">First time here? <a href="{{ url_for('auth.setup_admin') }}">Create first admin account</a></p>
+    {% elif allow_registration %}
       <p class="auth-foot">New student? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
     {% else %}
       <p class="auth-foot">Accounts are created by your college administrator.</p>

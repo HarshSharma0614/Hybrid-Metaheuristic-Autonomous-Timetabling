@@ -19,6 +19,7 @@ Strict rules:
 - Raw uploaded files stay in private `instance/ml_uploads/<batch_uid>/raw/` (never `static/`).
 - Audit logs record metadata only — never raw uploaded rows or PII values.
 """
+import gc
 import json
 import secrets
 import shutil
@@ -400,80 +401,88 @@ def ml_demo_preview():
                 "error": "Current scheduling master data has pre-check errors or no requirements; fix master data before running a preview.",
             }
         else:
-            ml_audit = apply_ml_planning(
-                p_demo,
-                {
-                    "mode": "demo",
-                    "allow_demo": True,
-                    "use_ml_enrollment": True,
-                    "use_ml_teacher_pref": True,
-                    "enrollment_buffer_pct": buf,
-                    "artifacts_dir": _artifacts_root(),
-                },
-            )
-            weights = load_weights()
-
-            res_base = solve(p_base, time_limit=10, seed=42, workers=1)
-            res_demo = solve(p_demo, time_limit=10, seed=42, workers=1)
-
-            base_eval = demo_eval = None
-            base_viols = demo_viols = []
-            changed_rooms = 0
-            changed_headcounts = []
-
-            base_req_map = {(r.course_id, r.section_id): r.students for r in p_base.requirements}
-            for r in p_demo.requirements:
-                b_stud = base_req_map.get((r.course_id, r.section_id), r.students)
-                if r.students != b_stud:
-                    changed_headcounts.append({
-                        "course": p_demo.courses[r.course_id].code,
-                        "section": p_demo.sections[r.section_id].label,
-                        "confirmed": b_stud,
-                        "demo_planned": r.students,
-                    })
-
-            if res_base.outcome == "solved":
-                ann_base = anneal(p_base, res_base.assignments, weights, iterations=2500, time_limit=4, seed=42)
-                base_viols, _ = validate(p_base, ann_base.assignments)
-                base_eval = evaluate(p_base, ann_base.assignments, weights)
-                base_rooms = {(a.course_id, a.section_id): a.room_id for a in ann_base.assignments}
-            else:
-                base_rooms = {}
-
-            if res_demo.outcome == "solved":
-                ann_demo = anneal(p_demo, res_demo.assignments, weights, iterations=2500, time_limit=4, seed=42)
-                demo_viols, _ = validate(p_demo, ann_demo.assignments)
-                demo_eval = evaluate(p_demo, ann_demo.assignments, weights)
-                demo_rooms = {(a.course_id, a.section_id): a.room_id for a in ann_demo.assignments}
-                changed_rooms = sum(1 for k, rid in demo_rooms.items() if base_rooms.get(k) != rid)
-
-            att_items = []
-            for r in p_demo.requirements[:10]:
-                course = p_demo.courses[r.course_id]
-                sec = p_demo.sections[r.section_id]
-                att_res = forecast_session_attendance(
-                    enrolled_count=r.students,
-                    session_features={"course_code": course.code, "section_code": sec.label, "course_type": course.room_type},
-                    enabled=True,
-                    artifacts_dir=_artifacts_root(),
-                    mode="demo",
-                    allow_demo=True,
+            try:
+                ml_audit = apply_ml_planning(
+                    p_demo,
+                    {
+                        "mode": "demo",
+                        "allow_demo": True,
+                        "use_ml_enrollment": True,
+                        "use_ml_teacher_pref": True,
+                        "enrollment_buffer_pct": buf,
+                        "artifacts_dir": _artifacts_root(),
+                    },
                 )
-                att_items.append({"course": course.code, "section": sec.label, **att_res})
+                weights = load_weights()
 
-            smoke = {
-                "ran": True,
-                "ml_audit": ml_audit,
-                "base_outcome": res_base.outcome,
-                "demo_outcome": res_demo.outcome,
-                "base_violations": len(base_viols),
-                "demo_violations": len(demo_viols),
-                "base_soft": round(base_eval.total, 2) if base_eval else None,
-                "demo_soft": round(demo_eval.total, 2) if demo_eval else None,
-                "changed_headcounts": changed_headcounts[:20],
-                "changed_rooms": changed_rooms,
-                "attendance_preview": att_items,
-            }
+                res_base = solve(p_base, time_limit=10, seed=42, workers=1)
+                res_demo = solve(p_demo, time_limit=10, seed=42, workers=1)
+
+                base_eval = demo_eval = None
+                base_viols = demo_viols = []
+                changed_rooms = 0
+                changed_headcounts = []
+
+                base_req_map = {(r.course_id, r.section_id): r.students for r in p_base.requirements}
+                for r in p_demo.requirements:
+                    b_stud = base_req_map.get((r.course_id, r.section_id), r.students)
+                    if r.students != b_stud:
+                        changed_headcounts.append({
+                            "course": p_demo.courses[r.course_id].code,
+                            "section": p_demo.sections[r.section_id].label,
+                            "confirmed": b_stud,
+                            "demo_planned": r.students,
+                        })
+
+                if res_base.outcome == "solved":
+                    ann_base = anneal(p_base, res_base.assignments, weights, iterations=2500, time_limit=4, seed=42)
+                    base_viols, _ = validate(p_base, ann_base.assignments)
+                    base_eval = evaluate(p_base, ann_base.assignments, weights)
+                    base_rooms = {(a.course_id, a.section_id): a.room_id for a in ann_base.assignments}
+                else:
+                    base_rooms = {}
+
+                if res_demo.outcome == "solved":
+                    ann_demo = anneal(p_demo, res_demo.assignments, weights, iterations=2500, time_limit=4, seed=42)
+                    demo_viols, _ = validate(p_demo, ann_demo.assignments)
+                    demo_eval = evaluate(p_demo, ann_demo.assignments, weights)
+                    demo_rooms = {(a.course_id, a.section_id): a.room_id for a in ann_demo.assignments}
+                    changed_rooms = sum(1 for k, rid in demo_rooms.items() if base_rooms.get(k) != rid)
+
+                att_items = []
+                for r in p_demo.requirements[:10]:
+                    course = p_demo.courses[r.course_id]
+                    sec = p_demo.sections[r.section_id]
+                    att_res = forecast_session_attendance(
+                        enrolled_count=r.students,
+                        session_features={"course_code": course.code, "section_code": sec.label, "course_type": course.room_type},
+                        enabled=True,
+                        artifacts_dir=_artifacts_root(),
+                        mode="demo",
+                        allow_demo=True,
+                    )
+                    att_items.append({"course": course.code, "section": sec.label, **att_res})
+
+                smoke = {
+                    "ran": True,
+                    "ml_audit": ml_audit,
+                    "base_outcome": res_base.outcome,
+                    "demo_outcome": res_demo.outcome,
+                    "base_violations": len(base_viols),
+                    "demo_violations": len(demo_viols),
+                    "base_soft": round(base_eval.total, 2) if base_eval else None,
+                    "demo_soft": round(demo_eval.total, 2) if demo_eval else None,
+                    "changed_headcounts": changed_headcounts[:20],
+                    "changed_rooms": changed_rooms,
+                    "attendance_preview": att_items,
+                }
+            except MemoryError:
+                smoke = {
+                    "ran": False,
+                    "error": "Demo preview hit the 512 MB memory limit of Render Free. Wait a moment and retry.",
+                }
+            finally:
+                gc.collect()
 
     return render_template(
         "admin/ml_demo_preview.html",

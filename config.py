@@ -7,6 +7,7 @@ environment variable or generated once and stored in instance/secret_key.txt
 """
 import os
 import secrets
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -40,25 +41,33 @@ def _env_flag(name, default="0"):
 
 
 def _persistent_root():
-    """Return configured Render Persistent Disk mount path (e.g. /var/data), or None locally."""
+    """Return configured persistent disk mount path if any, or None on Render Free / local."""
     raw = (os.environ.get("PERSISTENT_DATA_DIR") or os.environ.get("RENDER_DISK_PATH") or "").strip()
     return Path(raw) if raw else None
 
 
+def _ephemeral_root():
+    """Writable temporary root used in Render Free ephemeral demo mode (never writes into source repo)."""
+    explicit = (os.environ.get("EPHEMERAL_DATA_DIR") or "").strip()
+    if explicit:
+        return Path(explicit)
+    return Path(tempfile.gettempdir()) / "university_timetabler_demo"
+
+
 def _sqlite_uri_from_path(db_path):
-    """Build a valid SQLAlchemy SQLite URI for both Linux (/var/data/database.db) and Windows paths."""
+    """Build a valid SQLAlchemy SQLite URI for both Linux (/tmp/...) and Windows paths."""
     posix = Path(db_path).as_posix()
-    # Absolute POSIX path starts with '/', producing sqlite:////var/data/database.db
     return f"sqlite:///{posix}"
 
 
-def _resolve_sqlite_database_url():
+def _resolve_sqlite_database_url(demo_mode=False):
     """
     Resolve the SQLite database URI with strict priority:
       1. Explicit DATABASE_URL (if provided)
-      2. Explicit SQLITE_DB_PATH (e.g. /var/data/database.db)
-      3. <PERSISTENT_DATA_DIR>/database.db when persistent disk is mounted
-      4. Local project database.db for local development
+      2. Explicit SQLITE_DB_PATH (e.g. /tmp/university_timetabler_demo.db on Render Free)
+      3. <PERSISTENT_DATA_DIR>/database.db when a persistent disk is explicitly mounted
+      4. <tempdir>/university_timetabler_demo.db when DEMO_MODE=1 (ephemeral Render Free)
+      5. Local project database.db for local development
     """
     raw_url = (os.environ.get("DATABASE_URL") or "").strip()
     if raw_url:
@@ -69,18 +78,47 @@ def _resolve_sqlite_database_url():
     proot = _persistent_root()
     if proot is not None:
         return _sqlite_uri_from_path(proot / "database.db")
+    if demo_mode:
+        return _sqlite_uri_from_path(Path(tempfile.gettempdir()) / "university_timetabler_demo.db")
     return _sqlite_uri_from_path(BASE_DIR / "database.db")
 
 
-def _storage_path(env_key, persistent_subpath, local_path):
-    """Resolve a writable runtime directory: explicit env var > persistent disk > local project dir."""
+def _storage_path(env_key, subpath, local_path, demo_mode=False):
+    """Resolve a writable runtime directory: explicit env var > persistent disk > /tmp (demo) > local dir."""
     explicit = (os.environ.get(env_key) or "").strip()
     if explicit:
-        return str(Path(explicit))
+        p = Path(explicit)
+        return str(p if p.is_absolute() else (BASE_DIR / p))
     proot = _persistent_root()
     if proot is not None:
-        return str(proot / persistent_subpath)
+        return str(proot / subpath)
+    if demo_mode:
+        return str(_ephemeral_root() / subpath)
     return str(local_path)
+
+
+def _resolve_ml_artifacts_dir():
+    """
+    Resolve read-only trained ML artifacts directory:
+      1. Explicit ML_ARTIFACTS_DIR (relative paths resolved against BASE_DIR)
+      2. <PERSISTENT_DATA_DIR>/ml/artifacts if persistent disk is configured
+      3. Local ml/artifacts/ if trained metadata exists there
+      4. Approved Git-packaged deployment/ml_artifacts/ (used on Render Free)
+    """
+    explicit = (os.environ.get("ML_ARTIFACTS_DIR") or "").strip()
+    if explicit:
+        p = Path(explicit)
+        return str(p if p.is_absolute() else (BASE_DIR / p))
+    proot = _persistent_root()
+    if proot is not None:
+        return str(proot / "ml" / "artifacts")
+    local_dir = BASE_DIR / "ml" / "artifacts"
+    deploy_dir = BASE_DIR / "deployment" / "ml_artifacts"
+    if any((local_dir / k / "metadata.json").exists() for k in ("student-risk", "enrollment", "teacher-preference", "attendance")):
+        return str(local_dir)
+    if deploy_dir.exists():
+        return str(deploy_dir)
+    return str(local_dir)
 
 
 def _engine_options_for(uri):
@@ -104,13 +142,22 @@ def _load_secret_key():
     return secrets.token_hex(32)
 
 
+_IS_DEMO = _env_flag("DEMO_MODE", "0")
+
+
 class Config:
     """Default settings used when you run `python app.py`."""
 
     SECRET_KEY = _load_secret_key()
 
-    # Database: SQLite on Render Persistent Disk (/var/data/database.db) or local database.db.
-    SQLALCHEMY_DATABASE_URI = _resolve_sqlite_database_url()
+    # Ephemeral Render Free demo flags
+    DEMO_MODE = _IS_DEMO
+    ML_DEMO_MODE_ENABLED = _env_flag("ML_DEMO_MODE_ENABLED", "1" if _IS_DEMO else "0")
+    DEMO_AUTO_BOOTSTRAP = _env_flag("DEMO_AUTO_BOOTSTRAP", "1" if _IS_DEMO else "0")
+    DISABLE_SMTP = _env_flag("DISABLE_SMTP", "1" if _IS_DEMO else "0")
+
+    # Database: ephemeral /tmp SQLite on Render Free, or local database.db in development.
+    SQLALCHEMY_DATABASE_URI = _resolve_sqlite_database_url(demo_mode=_IS_DEMO)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = _engine_options_for(SQLALCHEMY_DATABASE_URI)
 
@@ -123,19 +170,20 @@ class Config:
     # CSRF tokens stay valid as long as the session does
     WTF_CSRF_TIME_LIMIT = None
 
-    # File handling & persistent storage (maps cleanly to /var/data on Render)
-    MAX_CONTENT_LENGTH = 25 * 1024 * 1024   # allow up to 25 MB for multi-file ML dataset batches
-    ML_MAX_FILE_BYTES = 15 * 1024 * 1024    # per uploaded dataset file limit (15 MB)
-    ML_MAX_BATCH_FILES = 10                 # max files in one ML Data Center upload batch
-    ML_MAX_ROWS = 250_000                   # max rows per uploaded institutional file
-    ML_MAX_COLS = 150                       # max columns per uploaded file
+    # File handling & storage (all runtime writes stay under /tmp on Render Free)
+    MAX_CONTENT_LENGTH = (10 if _IS_DEMO else 25) * 1024 * 1024
+    ML_MAX_FILE_BYTES = (5 if _IS_DEMO else 15) * 1024 * 1024
+    ML_MAX_BATCH_FILES = 5 if _IS_DEMO else 10
+    ML_MAX_ROWS = 100_000 if _IS_DEMO else 250_000
+    ML_MAX_COLS = 150
     PERSISTENT_DATA_DIR = str(_persistent_root()) if _persistent_root() else None
-    UPLOAD_FOLDER = _storage_path("UPLOAD_FOLDER", "uploads", BASE_DIR / "uploads")
-    REPORTS_DIR = _storage_path("REPORTS_DIR", "reports", BASE_DIR / "exports")
-    EXPORT_FOLDER = _storage_path("EXPORT_FOLDER", "reports", BASE_DIR / "exports")
-    ML_ARTIFACTS_DIR = _storage_path("ML_ARTIFACTS_DIR", Path("ml") / "artifacts", BASE_DIR / "ml" / "artifacts")
-    ML_PRIVATE_UPLOADS_DIR = _storage_path("ML_PRIVATE_UPLOADS_DIR", Path("uploads") / "ml_datasets", BASE_DIR / "instance" / "ml_uploads")
-    ML_MANIFESTS_DIR = _storage_path("ML_MANIFESTS_DIR", Path("uploads") / "manifests", BASE_DIR / "datasets" / "uploads_manifest")
+    EPHEMERAL_DATA_DIR = str(_ephemeral_root()) if _IS_DEMO else None
+    UPLOAD_FOLDER = _storage_path("UPLOAD_FOLDER", "uploads", BASE_DIR / "uploads", demo_mode=_IS_DEMO)
+    REPORTS_DIR = _storage_path("REPORTS_DIR", "reports", BASE_DIR / "exports", demo_mode=_IS_DEMO)
+    EXPORT_FOLDER = _storage_path("EXPORT_FOLDER", "exports", BASE_DIR / "exports", demo_mode=_IS_DEMO)
+    ML_ARTIFACTS_DIR = _resolve_ml_artifacts_dir()
+    ML_PRIVATE_UPLOADS_DIR = _storage_path("ML_PRIVATE_UPLOADS_DIR", Path("uploads") / "ml_datasets", BASE_DIR / "instance" / "ml_uploads", demo_mode=_IS_DEMO)
+    ML_MANIFESTS_DIR = _storage_path("ML_MANIFESTS_DIR", Path("uploads") / "manifests", BASE_DIR / "datasets" / "uploads_manifest", demo_mode=_IS_DEMO)
 
     # Official timetable generation ML provenance guard:
     # Blocks SYNTHETIC_DATA and PUBLIC_OULAD models from official scheduling;
@@ -151,12 +199,11 @@ class Config:
     TIMEZONE = os.environ.get("APP_TIMEZONE", "Asia/Kolkata")
     FORCE_DEFAULT_PASSWORD_CHANGE = _env_flag("FORCE_DEFAULT_PASSWORD_CHANGE", "0")
 
-    # Solver settings
+    # Solver settings (bounded for Render Free 0.1 CPU / 512 MB RAM when DEMO_MODE=1)
     SOLVER_SYNC = False        # False = run in a background thread so the page can show progress
-    # 0 = automatic: one thread (repeatable results) unless the college is huge
-    SOLVER_WORKERS = int(os.environ.get("SOLVER_WORKERS", "0"))
-    SOLVER_DEFAULT_TIME_LIMIT = 30
-    SOLVER_MAX_TIME_LIMIT = 300
+    SOLVER_WORKERS = 1 if _IS_DEMO else int(os.environ.get("SOLVER_WORKERS", "0"))
+    SOLVER_DEFAULT_TIME_LIMIT = 15 if _IS_DEMO else 30
+    SOLVER_MAX_TIME_LIMIT = int(os.environ.get("SOLVER_MAX_TIME_LIMIT", "45" if _IS_DEMO else "300"))
 
     APP_NAME = "Timetable AI"
     APP_SUBTITLE = "Intelligent University Scheduling & Optimization Platform"
@@ -195,6 +242,9 @@ class TestConfig(Config):
 
     TESTING = True
     DEBUG = False
+    DEMO_MODE = False
+    DEMO_AUTO_BOOTSTRAP = False
+    DISABLE_SMTP = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SQLALCHEMY_ENGINE_OPTIONS = {}
     WTF_CSRF_ENABLED = False

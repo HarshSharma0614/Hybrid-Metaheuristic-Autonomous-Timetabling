@@ -47,6 +47,18 @@
     </header>
 
     <main class="page">
+      {% if demo_mode %}
+        <div class="banner" role="status" style="margin-bottom:1rem">
+          <i data-lucide="triangle-alert"></i>
+          <p style="margin:0">
+            <strong>Free Demo Hosting — data may reset:</strong>
+            This instance runs on Render Free ephemeral storage (<code>/tmp</code>). Database edits, uploaded files, exports, attendance, and leave requests are temporary and reset after 15 minutes of inactivity, restarts, or redeploys. Do not upload real student or staff personal data.
+            {% if current_user.is_authenticated and current_user.role == 'admin' %}
+              <a href="{{ url_for('admin.backup_download') }}" style="margin-left:.4rem; font-weight:600">Download local SQLite copy</a>
+            {% endif %}
+          </p>
+        </div>
+      {% endif %}
       {% include "_default_password_banner.html" %}
       {% block content %}{% endblock %}
     </main>

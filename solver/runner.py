@@ -298,6 +298,16 @@ def run_generation(generation_id, time_limit, seed, sa_iterations=50000, sa_time
             gen.lifecycle_state = "draft"
         _finish(gen, started, "completed", summary, report, score=after.total)
 
+    except MemoryError:
+        db.session.rollback()
+        log.error("Timetable generation hit memory limit on low-RAM host")
+        gen = db.session.get(Generation, generation_id)
+        report["reason"] = "memory"
+        _finish(
+            gen, started, "failed",
+            "The solver reached the memory limit of this hosting plan. Try a shorter time limit or turn off Simulated Annealing.",
+            report,
+        )
     except Exception as problem:            # never leave a run stuck on "running"
         db.session.rollback()
         log.exception("Timetable generation failed")

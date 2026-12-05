@@ -1,0 +1,174 @@
+{
+  "generated_at": "2026-12-05T03:13:31+00:00",
+  "render_plan": "free",
+  "retrained": false,
+  "runtime_versions": {
+    "python": "3.13.7",
+    "scikit-learn": "1.9.1",
+    "numpy": "2.5.5",
+    "joblib": "1.6.0",
+    "scipy": "1.18.1",
+    "pandas": "3.1.2"
+  },
+  "total_files": 18,
+  "total_bytes": 31024840,
+  "total_mb": 29.59,
+  "models": {
+    "student-risk": {
+      "model_version": "student-risk-v20261204193103",
+      "data_provenance": "PUBLIC_OULAD",
+      "selected_algorithm": "LogisticRegression",
+      "created_at": "2026-12-04T19:31:03+00:00",
+      "official_scheduling_allowed": false,
+      "allowed_scope": "isolated_demo_and_analytics_only",
+      "metrics": {
+        "precision": 0.6114,
+        "recall": 0.6234,
+        "f1": 0.6173,
+        "positive_rate": 0.3398,
+        "test_rows": 11260,
+        "roc_auc": 0.7781,
+        "pr_auc": 0.6957,
+        "brier_score": 0.1863
+      }
+    },
+    "enrollment": {
+      "model_version": "enrollment-v20261204193153",
+      "data_provenance": "SYNTHETIC_DATA",
+      "selected_algorithm": "Ridge",
+      "created_at": "2026-12-04T19:31:53+00:00",
+      "official_scheduling_allowed": false,
+      "allowed_scope": "isolated_demo_and_analytics_only",
+      "metrics": {
+        "mae": 3.3082,
+        "rmse": 3.9551,
+        "r2": 0.9038,
+        "test_rows": 90
+      }
+    },
+    "teacher-preference": {
+      "model_version": "teacher-preference-v20261204193345",
+      "data_provenance": "SYNTHETIC_DATA",
+      "selected_algorithm": "RandomForestClassifier",
+      "created_at": "2026-12-04T19:33:45+00:00",
+      "official_scheduling_allowed": false,
+      "allowed_scope": "isolated_demo_and_analytics_only",
+      "metrics": {
+        "precision": 0.7215,
+        "recall": 0.7397,
+        "f1": 0.7305,
+        "positive_rate": 0.4403,
+        "test_rows": 1440,
+        "roc_auc": 0.8336,
+        "pr_auc": 0.7955,
+        "brier_score": 0.1782
+      }
+    },
+    "attendance": {
+      "model_version": "attendance-v20261204193457",
+      "data_provenance": "SYNTHETIC_DATA",
+      "selected_algorithm": "Ridge",
+      "created_at": "2026-12-04T19:34:57+00:00",
+      "official_scheduling_allowed": false,
+      "allowed_scope": "isolated_demo_and_analytics_only",
+      "metrics": {
+        "mae": 3.4764,
+        "rmse": 4.4841,
+        "r2": 0.8682,
+        "test_rows": 216
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "deployment/ml_artifacts/attendance/actual_vs_predicted.png",
+      "size_bytes": 52540,
+      "sha256": "82e65989a7ccbe5fe288cf53a2413895e0ddc2cfe0bda3ae63e544ace4663a92"
+    },
+    {
+      "path": "deployment/ml_artifacts/attendance/metadata.json",
+      "size_bytes": 4864,
+      "sha256": "592c19355c475d88f5369ac8cb4b4c6889657a1aabf0a73b7dbeec97a30e9c5b"
+    },
+    {
+      "path": "deployment/ml_artifacts/attendance/model.joblib",
+      "size_bytes": 8730,
+      "sha256": "c43b490df6989a4fc97c03cf1f9a18f2e59aba12ef3604e2442bff438a16cbfe"
+    },
+    {
+      "path": "deployment/ml_artifacts/attendance/residuals.png",
+      "size_bytes": 44293,
+      "sha256": "890a8432ee99ad82c3cacbdb7c26403ec753ded1e788e0767624abcb4c7534e9"
+    },
+    {
+      "path": "deployment/ml_artifacts/enrollment/actual_vs_predicted.png",
+      "size_bytes": 41266,
+      "sha256": "6e30786fe0fb6b9c1bf76c69da0a6f8dab133767b7d5b9c1e2bde758bbd1d9bf"
+    },
+    {
+      "path": "deployment/ml_artifacts/enrollment/metadata.json",
+      "size_bytes": 4879,
+      "sha256": "1a0589cbc51da04571d71f09e972e2862d6d1fe9e4e0e5159b47c873f53c10fd"
+    },
+    {
+      "path": "deployment/ml_artifacts/enrollment/model.joblib",
+      "size_bytes": 7986,
+      "sha256": "cc997e6351f8295d5e298246e6a36674d6ee92d34760d8f801360ca4e7e2ddbe"
+    },
+    {
+      "path": "deployment/ml_artifacts/enrollment/residuals.png",
+      "size_bytes": 33903,
+      "sha256": "8b2ff2dce293582f18819b75ad766da1b5847e10b03498aba7f3ec053e64b15b"
+    },
+    {
+      "path": "deployment/ml_artifacts/student-risk/aggregate_risk_summary.json",
+      "size_bytes": 1867,
+      "sha256": "3673b31e345fd2758bfa4ae6d2be0f93208c41b6ba89c65909386d58f2ac4c08"
+    },
+    {
+      "path": "deployment/ml_artifacts/student-risk/confusion_matrix.png",
+      "size_bytes": 19863,
+      "sha256": "0fb7836548ee179ad0a9b6b2f574aa4ec824afd4aed1760ee06937ce751608eb"
+    },
+    {
+      "path": "deployment/ml_artifacts/student-risk/metadata.json",
+      "size_bytes": 6013,
+      "sha256": "5ebbe87d3d9c142a49f0732fbccde0f822514ea9ba2fee3b75882593cac6e1ea"
+    },
+    {
+      "path": "deployment/ml_artifacts/student-risk/model.joblib",
+      "size_bytes": 6058,
+      "sha256": "f55aff1f53038ba8ba19964c9d170f20806a466f29311ff62d47ad7edf9ceb64"
+    },
+    {
+      "path": "deployment/ml_artifacts/student-risk/roc_pr_curves.png",
+      "size_bytes": 52172,
+      "sha256": "7449b5dde9b6dfae0128b38117e82f6c38a67264ffc288f6c411c5111cc389fa"
+    },
+    {
+      "path": "deployment/ml_artifacts/teacher-preference/confusion_matrix.png",
+      "size_bytes": 17813,
+      "sha256": "73522ba681808b3f60538f24ccb603644925e144c1b925ffa924327e73bbacdf"
+    },
+    {
+      "path": "deployment/ml_artifacts/teacher-preference/metadata.json",
+      "size_bytes": 6026,
+      "sha256": "8aed3310c9dc8754ab02399e04aa91e9466028a7050ff3529aeb81f67bda8e63"
+    },
+    {
+      "path": "deployment/ml_artifacts/teacher-preference/model.joblib",
+      "size_bytes": 30665291,
+      "sha256": "9a9d8f3dabd05d507cfc9dd239450d79a51e32df4c5e1261fdff61762634a694"
+    },
+    {
+      "path": "deployment/ml_artifacts/teacher-preference/roc_pr_curves.png",
+      "size_bytes": 51016,
+      "sha256": "501391d73893619c25e567294c089280d3505076cde9b64847028149a97dcc79"
+    },
+    {
+      "path": "deployment/ml_artifacts/training_run_log.json",
+      "size_bytes": 260,
+      "sha256": "9805a34ac3b7fe75b4c19c2c1f7c29c7a42372e5073d1376ff71e39e2b2badf0"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ Maintains three strictly separated provenance groups:
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import tempfile
 from typing import Dict, Optional, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -30,13 +31,27 @@ def _persistent_data_root() -> Optional[Path]:
     return Path(raw) if raw else None
 
 
-def _env_or_persistent(env_key: str, persistent_subpath: str, local_default: Path) -> Path:
-    explicit = (os.environ.get(env_key) or "").strip()
+def _is_demo_mode() -> bool:
+    return (os.environ.get("DEMO_MODE") or "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _ephemeral_data_root() -> Path:
+    explicit = (os.environ.get("EPHEMERAL_DATA_DIR") or "").strip()
     if explicit:
         return Path(explicit)
+    return Path(tempfile.gettempdir()) / "university_timetabler_demo"
+
+
+def _env_or_persistent(env_key: str, subpath: str, local_default: Path) -> Path:
+    explicit = (os.environ.get(env_key) or "").strip()
+    if explicit:
+        p = Path(explicit)
+        return p if p.is_absolute() else (PROJECT_ROOT / p)
     proot = _persistent_data_root()
     if proot is not None:
-        return proot / persistent_subpath
+        return proot / subpath
+    if _is_demo_mode():
+        return _ephemeral_data_root() / subpath
     return local_default
 
 
@@ -47,7 +62,7 @@ UCI_DIR = RAW_DIR / "uci_student_performance"
 AISHE_DIR = RAW_DIR / "aishe"
 INSTITUTIONAL_DIR = RAW_DIR / "institutional"
 SYNTHETIC_DIR = DATASET_ROOT / "synthetic"
-PROCESSED_DIR = _env_or_persistent("ML_PROCESSED_DIR", "reports/processed", DATASET_ROOT / "processed")
+PROCESSED_DIR = _env_or_persistent("ML_PROCESSED_DIR", "processed", DATASET_ROOT / "processed")
 TEMPLATES_DIR = DATASET_ROOT / "templates"
 MANIFESTS_DIR = _env_or_persistent("ML_MANIFESTS_DIR", "uploads/manifests", DATASET_ROOT / "uploads_manifest")
 
@@ -55,6 +70,7 @@ INSTANCE_DIR = PROJECT_ROOT / "instance"
 PRIVATE_UPLOADS_DIR = _env_or_persistent("ML_PRIVATE_UPLOADS_DIR", "uploads/ml_datasets", INSTANCE_DIR / "ml_uploads")
 
 # Separate artifact roots so real/production and demo/synthetic models NEVER mix
+DEPLOYMENT_ARTIFACTS_DIR = PROJECT_ROOT / "deployment" / "ml_artifacts"
 ARTIFACTS_DIR = _env_or_persistent("ML_ARTIFACTS_DIR", "ml/artifacts", PROJECT_ROOT / "ml" / "artifacts")
 ARTIFACTS_REAL_DIR = ARTIFACTS_DIR / "real"
 ARTIFACTS_DEMO_DIR = ARTIFACTS_DIR / "demo"
@@ -62,13 +78,27 @@ ARTIFACTS_DEMO_DIR = ARTIFACTS_DIR / "demo"
 
 def resolve_artifacts_root(mode: str = "default", artifacts_dir: Optional[Path] = None) -> Path:
     """
-    Resolve the artifact directory dynamically (respecting explicit argument,
-    `ML_ARTIFACTS_DIR`, `<PERSISTENT_DATA_DIR>/ml/artifacts`, or local `ml/artifacts/`).
+    Resolve the artifact directory dynamically:
+      1. Explicit `artifacts_dir` argument
+      2. `ML_ARTIFACTS_DIR` env var (relative paths resolved against PROJECT_ROOT)
+      3. `<PERSISTENT_DATA_DIR>/ml/artifacts` if configured
+      4. Local `ml/artifacts/` if trained metadata exists there
+      5. Approved Git-packaged `deployment/ml_artifacts/` (for Render Free deploys)
     """
     if artifacts_dir is not None:
-        base = Path(artifacts_dir)
+        p = Path(artifacts_dir)
+        base = p if p.is_absolute() else (PROJECT_ROOT / p)
     else:
-        base = _env_or_persistent("ML_ARTIFACTS_DIR", "ml/artifacts", PROJECT_ROOT / "ml" / "artifacts")
+        explicit = (os.environ.get("ML_ARTIFACTS_DIR") or "").strip()
+        if explicit:
+            p = Path(explicit)
+            base = p if p.is_absolute() else (PROJECT_ROOT / p)
+        elif _persistent_data_root() is not None:
+            base = _persistent_data_root() / "ml" / "artifacts"
+        else:
+            local_dir = PROJECT_ROOT / "ml" / "artifacts"
+            has_local = any((local_dir / k / "metadata.json").exists() for k in ("student-risk", "enrollment", "teacher-preference", "attendance"))
+            base = local_dir if has_local else (DEPLOYMENT_ARTIFACTS_DIR if DEPLOYMENT_ARTIFACTS_DIR.exists() else local_dir)
     if mode in ("real", "demo") and (base / mode).exists():
         return base / mode
     return base

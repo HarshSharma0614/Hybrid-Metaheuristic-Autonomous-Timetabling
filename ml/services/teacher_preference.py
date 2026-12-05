@@ -15,6 +15,7 @@ Mandatory safety invariants:
 5. Hard availability, clashes, and weekly workload limits ALWAYS override ML scores.
 6. Transparent rule-based fallback when disabled or when feedback is insufficient.
 """
+import gc
 from collections import Counter
 from pathlib import Path
 from typing import Dict, Optional, Sequence, Tuple
@@ -234,3 +235,6 @@ def score_teacher_slots(
             "fallback_reason": f"Teacher preference inference failed safely ({type(exc).__name__}); using rule fallback.",
             "penalties": {},
         }
+    finally:
+        del estimator
+        gc.collect()

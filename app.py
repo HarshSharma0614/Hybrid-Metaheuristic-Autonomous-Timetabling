@@ -47,13 +47,16 @@ def create_app(config_object=None):
         "UPLOAD_FOLDER",
         "REPORTS_DIR",
         "EXPORT_FOLDER",
-        "ML_ARTIFACTS_DIR",
         "ML_PRIVATE_UPLOADS_DIR",
         "ML_MANIFESTS_DIR",
     ):
         folder = app.config.get(folder_key)
         if folder:
             os.makedirs(folder, exist_ok=True)
+    # Only create ML_ARTIFACTS_DIR if not in read-only ephemeral demo mode
+    art_dir = app.config.get("ML_ARTIFACTS_DIR")
+    if art_dir and not app.config.get("DEMO_MODE"):
+        os.makedirs(art_dir, exist_ok=True)
 
     # Connect the extensions to this app.
     db.init_app(app)
@@ -114,6 +117,10 @@ def create_app(config_object=None):
         db.create_all()
         upgrade_schema(db)
         fail_interrupted_runs()
+        if app.config.get("DEMO_MODE") and app.config.get("DEMO_AUTO_BOOTSTRAP") and not app.config.get("TESTING"):
+            from demo_bootstrap import bootstrap_demo_database
+
+            bootstrap_demo_database(generate_initial_timetable=True)
 
     return app
 
@@ -122,7 +129,12 @@ def register_hooks(app):
     @app.context_processor
     def inject_globals():
         """Variables available in every template."""
-        data = {"app_name": app.config["APP_NAME"], "app_subtitle": app.config.get("APP_SUBTITLE", "")}
+        data = {
+            "app_name": app.config["APP_NAME"],
+            "app_subtitle": app.config.get("APP_SUBTITLE", ""),
+            "demo_mode": bool(app.config.get("DEMO_MODE", False)),
+            "ml_demo_mode_enabled": bool(app.config.get("ML_DEMO_MODE_ENABLED", False)),
+        }
         if current_user.is_authenticated:
             from notifications import unread_count
             data["unread_notifications"] = unread_count(current_user.id)
@@ -200,13 +212,21 @@ def register_error_handlers(app):
                           "The error was not your fault. Try again, and check the terminal for details.")
 
 
-# WSGI entry point for `gunicorn app:app` (skipped during pytest collection so tests stay isolated)
-if "pytest" not in sys.modules and not os.environ.get("PYTEST_CURRENT_TEST"):
-    app = create_app()
+_wsgi_app = None
+
+
+def __getattr__(name):
+    """Lazily expose `app` for `gunicorn app:app` without duplicating `wsgi:app` at import time."""
+    global _wsgi_app
+    if name == "app":
+        if _wsgi_app is None:
+            _wsgi_app = create_app()
+        return _wsgi_app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     host = os.environ.get("HOST", "127.0.0.1")
-    flask_app = globals().get("app") or create_app()
+    flask_app = create_app()
     flask_app.run(host=host, port=port, debug=flask_app.config["DEBUG"])

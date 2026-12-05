@@ -8,6 +8,7 @@ MANDATORY SAFETY INVARIANT:
   confirmed enrolled student headcount (`required_room_capacity >= enrolled_count`).
 - Never used to mark an individual student present or absent.
 """
+import gc
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -82,3 +83,6 @@ def forecast_session_attendance(
     except Exception as exc:
         base["fallback_reason"] = f"Attendance inference failed safely ({type(exc).__name__})."
         return base
+    finally:
+        del estimator
+        gc.collect()

@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-12-04T19:31:03+00:00",
+  "cutoff_days": 14,
+  "model_version": "student-risk-v20261204193103",
+  "data_provenance": "PUBLIC_OULAD",
+  "external_domain_validation_required": true,
+  "production_eligible": false,
+  "disclaimer": "Online VLE withdrawal risk estimates from public Open University OULAD (CC BY 4.0); external domain validation required; academic support signal only, never physical attendance or punitive.",
+  "groups": [
+    {
+      "code_module": "AAA",
+      "code_presentation": "2014J",
+      "students": 365,
+      "high_risk_count": 34,
+      "mean_risk_score": 0.3157,
+      "high_risk_pct": 9.3
+    },
+    {
+      "code_module": "BBB",
+      "code_presentation": "2014J",
+      "students": 2292,
+      "high_risk_count": 730,
+      "mean_risk_score": 0.4757,
+      "high_risk_pct": 31.8
+    },
+    {
+      "code_module": "CCC",
+      "code_presentation": "2014J",
+      "students": 2498,
+      "high_risk_count": 1304,
+      "mean_risk_score": 0.5569,
+      "high_risk_pct": 52.2
+    },
+    {
+      "code_module": "DDD",
+      "code_presentation": "2014J",
+      "students": 1803,
+      "high_risk_count": 937,
+      "mean_risk_score": 0.5458,
+      "high_risk_pct": 52.0
+    },
+    {
+      "code_module": "EEE",
+      "code_presentation": "2014J",
+      "students": 1188,
+      "high_risk_count": 204,
+      "mean_risk_score": 0.3624,
+      "high_risk_pct": 17.2
+    },
+    {
+      "code_module": "FFF",
+      "code_presentation": "2014J",
+      "students": 2365,
+      "high_risk_count": 687,
+      "mean_risk_score": 0.4571,
+      "high_risk_pct": 29.0
+    },
+    {
+      "code_module": "GGG",
+      "code_presentation": "2014J",
+      "students": 749,
+      "high_risk_count": 5,
+      "mean_risk_score": 0.155,
+      "high_risk_pct": 0.7
+    }
+  ]
+}

@@ -1,0 +1,242 @@
+{
+  "model_key": "teacher-preference",
+  "mode": "default",
+  "model_version": "teacher-preference-v20261204193345",
+  "title": "Teacher Slot Preference Prediction",
+  "task_type": "classification",
+  "target": "preference_label",
+  "selected_algorithm": "RandomForestClassifier",
+  "selected_params": {
+    "model__max_depth": null,
+    "model__min_samples_leaf": 2,
+    "model__n_estimators": 200
+  },
+  "baseline_algorithm": "DummyClassifier",
+  "candidate_leaderboard": [
+    {
+      "algorithm": "LogisticRegression",
+      "cv_score": 0.5474,
+      "best_params": {
+        "model__C": 0.25
+      }
+    },
+    {
+      "algorithm": "RandomForestClassifier",
+      "cv_score": 0.6985,
+      "best_params": {
+        "model__max_depth": null,
+        "model__min_samples_leaf": 2,
+        "model__n_estimators": 200
+      }
+    },
+    {
+      "algorithm": "HistGradientBoostingClassifier",
+      "cv_score": 0.6981,
+      "best_params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 8,
+        "model__max_iter": 200
+      }
+    }
+  ],
+  "feature_names": [
+    "period_index",
+    "start_minute",
+    "daily_hours_before",
+    "consecutive_classes_before",
+    "teacher_ref",
+    "term",
+    "day_of_week"
+  ],
+  "numeric_features": [
+    "period_index",
+    "start_minute",
+    "daily_hours_before",
+    "consecutive_classes_before"
+  ],
+  "categorical_features": [
+    "teacher_ref",
+    "term",
+    "day_of_week"
+  ],
+  "dropped_features": [
+    "course_type"
+  ],
+  "excluded_sensitive_features": [],
+  "feature_importance": [
+    {
+      "feature": "daily_hours_before",
+      "importance": 0.1857
+    },
+    {
+      "feature": "start_minute",
+      "importance": 0.0918
+    },
+    {
+      "feature": "period_index",
+      "importance": 0.0908
+    },
+    {
+      "feature": "consecutive_classes_before",
+      "importance": 0.0805
+    },
+    {
+      "feature": "day_of_week_Wednesday",
+      "importance": 0.0295
+    },
+    {
+      "feature": "day_of_week_Friday",
+      "importance": 0.0289
+    },
+    {
+      "feature": "day_of_week_Monday",
+      "importance": 0.0289
+    },
+    {
+      "feature": "day_of_week_Thursday",
+      "importance": 0.0281
+    },
+    {
+      "feature": "day_of_week_Tuesday",
+      "importance": 0.0247
+    },
+    {
+      "feature": "term_Odd",
+      "importance": 0.0213
+    },
+    {
+      "feature": "term_Even",
+      "importance": 0.0206
+    },
+    {
+      "feature": "teacher_ref_TCH-714cd5ef7c",
+      "importance": 0.0146
+    }
+  ],
+  "cv_report": {
+    "usable": true,
+    "strategy": "StratifiedKFold",
+    "n_splits": 5,
+    "min_class_count": 2628,
+    "class_counts": {
+      "0": 3132,
+      "1": 2628
+    },
+    "cv_notes": "Stratified 5-fold CV (minority class has 2628 samples)."
+  },
+  "granularity": null,
+  "source_type": "SYNTHETIC_DATA",
+  "data_provenance": "SYNTHETIC_DATA",
+  "synthetic_only": true,
+  "external_domain_validation_required": false,
+  "production_eligible": false,
+  "dataset_files": [
+    "datasets/synthetic/teacher_slot_feedback_synthetic.csv"
+  ],
+  "term_coverage": "2023-24 Even to 2025-26 Odd (6 terms)",
+  "date_range": null,
+  "class_counts": {
+    "0": 3938,
+    "1": 3262
+  },
+  "trained_teacher_refs": [
+    "TCH-155d6a521a",
+    "TCH-18580d111c",
+    "TCH-1a7edf983c",
+    "TCH-256bbbcbbd",
+    "TCH-265a4fb424",
+    "TCH-2b29405cf1",
+    "TCH-35fe3a11ff",
+    "TCH-36ad735c76",
+    "TCH-3d8d5fa298",
+    "TCH-4c7cf04461",
+    "TCH-4e9c660abf",
+    "TCH-599017efd5",
+    "TCH-69d97fc3d3",
+    "TCH-714cd5ef7c",
+    "TCH-729fedde14",
+    "TCH-74e0c5cc16",
+    "TCH-98b50b5667",
+    "TCH-9df5b8df12",
+    "TCH-9e2c5e42d7",
+    "TCH-9f80c66610",
+    "TCH-a3ea8476a2",
+    "TCH-bdff63335b",
+    "TCH-bedda9203b",
+    "TCH-c7ff733f00",
+    "TCH-d76c1f3d5f",
+    "TCH-dce3203afa",
+    "TCH-e407bcaae3",
+    "TCH-e7db5266af",
+    "TCH-f867003694",
+    "TCH-f8a298f2ca"
+  ],
+  "source_attribution": "SYNTHETIC_DATA",
+  "dataset_rows": 7200,
+  "train_rows": 5760,
+  "test_rows": 1440,
+  "training_cutoff_days": null,
+  "split_info": {
+    "method": "chronological_feedback_holdout",
+    "train_period": "2023-01-15 10:00:00+00:00 to 2025-01-15 10:00:00+00:00",
+    "test_period": "2025-01-15 10:00:00+00:00 to 2025-08-15 10:00:00+00:00"
+  },
+  "metrics": {
+    "precision": 0.7215,
+    "recall": 0.7397,
+    "f1": 0.7305,
+    "confusion_matrix": [
+      [
+        625,
+        181
+      ],
+      [
+        165,
+        469
+      ]
+    ],
+    "positive_rate": 0.4403,
+    "test_rows": 1440,
+    "roc_auc": 0.8336,
+    "pr_auc": 0.7955,
+    "brier_score": 0.1782
+  },
+  "baseline_metrics": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "confusion_matrix": [
+      [
+        806,
+        0
+      ],
+      [
+        634,
+        0
+      ]
+    ],
+    "positive_rate": 0.4403,
+    "test_rows": 1440,
+    "roc_auc": 0.5,
+    "pr_auc": 0.4403,
+    "brier_score": 0.4403
+  },
+  "beats_baseline": true,
+  "training_status": "TRAINED",
+  "reliability_status": "VALIDATED",
+  "warnings": [
+    "Source: SYNTHETIC_DATA (supplied synthetic dataset under datasets/synthetic/). Eligible for full local training and workflow integration; replace with real institutional data for official production use."
+  ],
+  "plots": {
+    "confusion_matrix": "E:\\MINI PROJECT\\university_timetabler\\ml\\artifacts\\teacher-preference\\confusion_matrix.png",
+    "roc_pr_curves": "E:\\MINI PROJECT\\university_timetabler\\ml\\artifacts\\teacher-preference\\roc_pr_curves.png"
+  },
+  "random_seed": 42,
+  "preprocessing_version": "2.1.0",
+  "data_fingerprint": "7a1574738e5ff2a25411f97a941c813e8976b0a1b3ba8f2a1d89f11a36bb1fdc",
+  "python_version": "3.13.7",
+  "sklearn_version": "1.9.1",
+  "pandas_version": "3.1.2",
+  "created_at": "2026-12-04T19:33:45+00:00",
+  "artifact_file": "model.joblib"
+}

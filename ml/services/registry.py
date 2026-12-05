@@ -111,6 +111,7 @@ def load_trained_artifact(
     synthetic_dir: Optional[Path] = None,
     oulad_dir: Optional[Path] = None,
     db_feedback_df=None,
+    metadata_only: bool = False,
 ) -> Tuple[Optional[Any], Optional[Dict], Optional[str]]:
     """
     Safely load `(estimator, metadata, error_reason)` for `model_key`.
@@ -195,6 +196,9 @@ def load_trained_artifact(
     model_file = adir / meta.get("artifact_file", "model.joblib")
     if not model_file.exists():
         return None, meta, f"Model binary missing at {model_file.name}."
+
+    if metadata_only:
+        return True, meta, None
 
     try:
         import joblib

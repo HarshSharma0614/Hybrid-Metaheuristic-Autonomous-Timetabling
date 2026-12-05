@@ -17,9 +17,10 @@ xlrd>=2.0.1
 # Optional Parquet dataset upload support (uncomment if uploading .parquet files):
 # pyarrow>=14.0
 
-# Machine Learning pipeline (local training, evaluation, inference)
-scikit-learn>=1.5,<2.0
-numpy>=1.26
+# Machine Learning runtime (pinned to match locally trained joblib artifacts)
+scikit-learn==1.9.1
+scipy>=1.14,<2.0
+numpy>=2.0,<2.6
 joblib>=1.4,<2.0
 matplotlib>=3.8
 

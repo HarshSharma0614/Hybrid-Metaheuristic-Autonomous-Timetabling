@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}First Admin Setup - {{ app_name }}{% endblock %}
+{% block body %}
+<main class="auth-page">
+  <section class="auth-card glass" aria-labelledby="setup-title">
+    <a class="brand" href="{{ url_for('main.index') }}">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" width="36" height="36">
+      {{ app_name }}
+    </a>
+    <h1 id="setup-title" style="font-size:1.7rem; margin-top:.8rem">Create first admin account</h1>
+    <p class="muted">No administrator account exists yet. Set a strong password to initialize access. This page disables itself automatically after setup.</p>
+    {% if demo_mode %}
+      <div class="banner" role="note" style="margin-bottom:1rem">
+        <i data-lucide="triangle-alert"></i>
+        <p style="margin:0"><strong>Free Demo Hosting — data may reset:</strong> Temporary demo instance. Do not enter real university credentials or personal data.</p>
+      </div>
+    {% endif %}
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="name">Full name</label>
+        <input id="name" name="name" type="text" required value="{{ form.name }}" {{ 'class=has-error' if errors.name }}>
+        {% if errors.name %}<div class="error-text">{{ errors.name }}</div>{% endif %}
+      </div>
+      <div class="field">
+        <label for="email">Admin email</label>
+        <input id="email" name="email" type="email" required value="{{ form.email }}" {{ 'class=has-error' if errors.email }}>
+        {% if errors.email %}<div class="error-text">{{ errors.email }}</div>{% endif %}
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required {{ 'class=has-error' if errors.password }}>
+        {% if errors.password %}<div class="error-text">{{ errors.password }}</div>{% endif %}
+      </div>
+      <div class="field">
+        <label for="confirm_password">Confirm password</label>
+        <input id="confirm_password" name="confirm_password" type="password" required {{ 'class=has-error' if errors.confirm_password }}>
+        {% if errors.confirm_password %}<div class="error-text">{{ errors.confirm_password }}</div>{% endif %}
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Create administrator</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

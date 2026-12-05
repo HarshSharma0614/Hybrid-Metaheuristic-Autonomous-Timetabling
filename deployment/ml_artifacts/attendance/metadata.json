@@ -1,0 +1,182 @@
+{
+  "model_key": "attendance",
+  "mode": "default",
+  "model_version": "attendance-v20261204193457",
+  "title": "Verified Class-Session Attendance Forecast",
+  "task_type": "regression",
+  "target": "present_count",
+  "selected_algorithm": "Ridge",
+  "selected_params": {
+    "model__alpha": 10.0
+  },
+  "baseline_algorithm": "DummyRegressor",
+  "candidate_leaderboard": [
+    {
+      "algorithm": "Ridge",
+      "cv_score": -3.374,
+      "best_params": {
+        "model__alpha": 10.0
+      }
+    },
+    {
+      "algorithm": "RandomForestRegressor",
+      "cv_score": -4.0593,
+      "best_params": {
+        "model__max_depth": null,
+        "model__min_samples_leaf": 2,
+        "model__n_estimators": 180
+      }
+    },
+    {
+      "algorithm": "HistGradientBoostingRegressor",
+      "cv_score": -3.6882,
+      "best_params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 4,
+        "model__max_iter": 180
+      }
+    }
+  ],
+  "feature_names": [
+    "period_index",
+    "enrolled_count",
+    "is_exam_week",
+    "is_holiday_adjacent",
+    "term",
+    "department_code",
+    "course_code",
+    "section_code",
+    "teacher_ref",
+    "day_of_week",
+    "room_type"
+  ],
+  "numeric_features": [
+    "period_index",
+    "enrolled_count",
+    "is_exam_week",
+    "is_holiday_adjacent"
+  ],
+  "categorical_features": [
+    "term",
+    "department_code",
+    "course_code",
+    "section_code",
+    "teacher_ref",
+    "day_of_week",
+    "room_type"
+  ],
+  "dropped_features": [],
+  "excluded_sensitive_features": [],
+  "feature_importance": [
+    {
+      "feature": "enrolled_count",
+      "importance": 0.0671
+    },
+    {
+      "feature": "teacher_ref_TCH-155d6a521a",
+      "importance": 0.0204
+    },
+    {
+      "feature": "course_code_ECE131",
+      "importance": 0.0204
+    },
+    {
+      "feature": "teacher_ref_TCH-9df5b8df12",
+      "importance": 0.0183
+    },
+    {
+      "feature": "course_code_IT114",
+      "importance": 0.0183
+    },
+    {
+      "feature": "teacher_ref_TCH-35fe3a11ff",
+      "importance": 0.0177
+    },
+    {
+      "feature": "course_code_CE143",
+      "importance": 0.0177
+    },
+    {
+      "feature": "course_code_ECE121",
+      "importance": 0.0174
+    },
+    {
+      "feature": "teacher_ref_TCH-c7ff733f00",
+      "importance": 0.0174
+    },
+    {
+      "feature": "section_code_ECE121-C",
+      "importance": 0.0171
+    },
+    {
+      "feature": "section_code_ECE131-C",
+      "importance": 0.0147
+    },
+    {
+      "feature": "course_code_CSE150",
+      "importance": 0.0142
+    }
+  ],
+  "cv_report": {
+    "usable": true,
+    "strategy": "KFold",
+    "n_splits": 5,
+    "min_class_count": null,
+    "class_counts": null,
+    "cv_notes": "Standard 5-fold KFold regression CV."
+  },
+  "granularity": null,
+  "source_type": "SYNTHETIC_DATA",
+  "data_provenance": "SYNTHETIC_DATA",
+  "synthetic_only": true,
+  "external_domain_validation_required": false,
+  "production_eligible": false,
+  "dataset_files": [
+    "datasets/synthetic/attendance_sessions_synthetic.csv"
+  ],
+  "term_coverage": "2023-24 Even to 2025-26 Odd (6 terms)",
+  "date_range": "2023-08-15 to 2026-02-11",
+  "class_counts": null,
+  "trained_teacher_refs": null,
+  "source_attribution": "SYNTHETIC_DATA",
+  "dataset_rows": 1080,
+  "train_rows": 864,
+  "test_rows": 216,
+  "training_cutoff_days": null,
+  "split_info": {
+    "method": "chronological_date_holdout",
+    "train_period": "2023-08-15 to 2025-09-02",
+    "test_period": "2025-09-02 to 2026-02-11"
+  },
+  "metrics": {
+    "mae": 3.4764,
+    "rmse": 4.4841,
+    "r2": 0.8682,
+    "test_rows": 216
+  },
+  "baseline_metrics": {
+    "mae": 10.3611,
+    "rmse": 12.4993,
+    "r2": -0.0241,
+    "test_rows": 216
+  },
+  "beats_baseline": true,
+  "training_status": "TRAINED",
+  "reliability_status": "VALIDATED",
+  "warnings": [
+    "Source: SYNTHETIC_DATA (supplied synthetic dataset under datasets/synthetic/). Eligible for full local training and workflow integration; replace with real institutional data for official production use.",
+    "Attendance verification_status is preserved honestly as 'synthetic' (never relabelled 'verified')."
+  ],
+  "plots": {
+    "actual_vs_predicted": "E:\\MINI PROJECT\\university_timetabler\\ml\\artifacts\\attendance\\actual_vs_predicted.png",
+    "residuals": "E:\\MINI PROJECT\\university_timetabler\\ml\\artifacts\\attendance\\residuals.png"
+  },
+  "random_seed": 42,
+  "preprocessing_version": "2.1.0",
+  "data_fingerprint": "fcd8f5a159b57b4976b633166ca97e4fdcf6717c6fe497e2bb02d85470037925",
+  "python_version": "3.13.7",
+  "sklearn_version": "1.9.1",
+  "pandas_version": "3.1.2",
+  "created_at": "2026-12-04T19:34:57+00:00",
+  "artifact_file": "model.joblib"
+}
